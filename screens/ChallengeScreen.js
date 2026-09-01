@@ -1345,6 +1345,17 @@ function MilestoneItem({ day, item, progress, onChanged }) {
           <Text style={styles.pendingText}>
             You can keep moving — this never blocks your progress. Points unlock when a mentor verifies it.
           </Text>
+          {/* P15.12: web lets the user swap the proof image while it's still under review
+              (Challenge.jsx:1533-1536, same onPick/endpoint as the initial upload) — mobile was
+              missing this entirely. Reuses the exact same pickAndUpload used by "Upload Proof". */}
+          <TouchableOpacity
+            onPress={pickAndUpload}
+            disabled={busy}
+            style={[styles.row, { marginTop: 4, opacity: busy ? 0.6 : 1 }]}
+          >
+            <Ionicons name="cloud-upload-outline" size={13} color={PRIMARY} style={{ marginRight: 5 }} />
+            <Text style={styles.neonLink}>{busy ? "Uploading..." : "Replace proof"}</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <>
@@ -1556,7 +1567,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   todayChip:     { color: PRIMARY, fontFamily: MONO.regular, fontSize: 10, letterSpacing: 2 },
-  todayDayNum:   { color: PRIMARY, fontFamily: MONO.bold, fontSize: 58, lineHeight: 62, textShadowColor: "rgba(57,255,20,0.45)", textShadowRadius: 12 },
+  // P15.21 Task 2: web's mobile-breakpoint size is text-5xl (48px), not the desktop
+  // sm:text-6xl this 58px was likely matched against. Weight/shadow/spacing left unchanged.
+  todayDayNum:   { color: PRIMARY, fontFamily: MONO.bold, fontSize: 48, lineHeight: 62, textShadowColor: "rgba(57,255,20,0.45)", textShadowRadius: 12 },
   todayDayOf:    { color: "rgba(255,255,255,0.35)", fontFamily: DISPLAY.regular, fontSize: 16, marginBottom: 8 },
   todayTitle:    { color: "#fff", fontFamily: DISPLAY.extraBold, fontSize: 20, lineHeight: 26, marginTop: 6 },
   todayCopy:     { color: "rgba(255,255,255,0.60)", fontFamily: BODY.regular, fontSize: 13, lineHeight: 21, marginTop: 6 },

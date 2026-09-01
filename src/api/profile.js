@@ -29,6 +29,21 @@ export const profileApi = {
       new_password: newPassword,
     }),
 
+  // P15.21 Task 8 — OTP-secured "change password" flow for accounts that already have a
+  // password (has_password === true), mirrors web PasswordFlowModal.jsx mode="change" exactly:
+  // cfg = { needs: "current", startUrl: "/profile/password/change/start", setUrl:
+  // "/profile/password/change/verify" }. Distinct from the direct changePassword() above (the
+  // inline current+new password form further down the Profile page) — this is the separate
+  // modal-style flow web's top "Change Password" button opens.
+  changePasswordStart: (currentPassword) =>
+    client.post("/profile/password/change/start", { current_password: currentPassword }),
+
+  changePasswordVerify: (code, newPassword) =>
+    client.post("/profile/password/change/verify", {
+      code,
+      new_password: newPassword,
+    }),
+
   // OTP-gated change flow for protected identity fields — mirrors web ChangeContactModal.jsx
   // exactly. Mobile change: email OTP -> new-phone OTP. Email change: mobile OTP -> new-email OTP.
   // Both steps of both flows are actually emailed (no SMS provider configured) per web's own

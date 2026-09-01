@@ -41,7 +41,14 @@ const NEON = "#39FF14";
 const BG = "#000";
 const BORDER_DIM = "rgba(255,255,255,0.10)";
 
-// ─── Menu items — exact order from web LINKS array ────────────────────────────
+// ─── Menu items — exact order from web LINKS array (DashboardLayout.jsx:30-37) ──
+// P15.14: a "Live Trading" entry was added here in P15.13 to make the already-built
+// MarketScreen.js reachable. Reverted — re-confirmed fresh that web's own LINKS array
+// has exactly the 6 items below and nothing links to /dashboard/live-trading from its
+// sidebar either (App.jsx:116 is a bare, unlinked <Route>). Per this phase's rule
+// ("if web does not show it, mobile must not show it"), inventing a drawer entry web
+// itself doesn't have — even to fix a real unreachability bug — is out of bounds.
+// MarketScreen.js remains built but intentionally unreachable, matching web exactly.
 const MENU_ITEMS = [
   { icon: "grid-outline",      label: "Overview",         route: TAB_ROUTES.OVERVIEW  },
   { icon: "calendar-outline",  label: "21-Day Challenge", route: TAB_ROUTES.CHALLENGE },
@@ -51,8 +58,15 @@ const MENU_ITEMS = [
   { icon: "headset-outline",   label: "Support",          route: TAB_ROUTES.SUPPORT   },
 ];
 
-// ─── Admin label logic — mirrors web DashboardLayout.jsx ─────────────────────
-function getStaffLabel(user) {
+// ─── Admin label logic — mirrors web DashboardLayout.jsx:214 exactly ─────────
+// `user.staff_role === "developer" ? "Developer OS" : user.is_admin ? "Admin OS" : salesOnly ?
+// "Sales OS" : "Staff OS"` — the developer check runs BEFORE the admin check, so an admin who is
+// also flagged staff_role="developer" sees "Developer OS", not "Admin OS". P15.11: this branch
+// was previously missing on mobile (confirmed absent in the P15.10 audit); added here to restore
+// parity. No "Mentor OS" branch exists anywhere on web — not added, since inventing one would be
+// business logic web itself doesn't have.
+export function getStaffLabel(user) {
+  if (user?.staff_role === "developer") return "Developer OS";
   if (user?.is_admin) return "Admin OS";
   const perms = user?.permissions || [];
   const salesOnly =
@@ -113,7 +127,7 @@ export default memo(function AppDrawer({ currentScreen, onNavigate, onClose, ext
       <View style={s.header}>
         <View style={s.logoRow}>
           <Image
-            source={require("../../assets/adaptive-icon.png")}
+            source={require("../../assets/adaptive-icon1.png")}
             style={s.logoImg}
             resizeMode="contain"
           />

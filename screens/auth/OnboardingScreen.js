@@ -375,7 +375,7 @@ export default function OnboardingScreen() {
           >
             {/* Brand header */}
             <View style={s.logoRow}>
-              <Image source={require("../../assets/adaptive-icon.png")} style={s.logoImg} resizeMode="contain" />
+              <Image source={require("../../assets/adaptive-icon1.png")} style={s.logoImg} resizeMode="contain" />
               <Text style={s.logoBrand}>
                 Cashflow <Text style={s.logoGreen}>Trader</Text>
               </Text>
@@ -446,7 +446,7 @@ export default function OnboardingScreen() {
           {/* Header: brand logo row above; progress bar + back + counter below (mirrors web) */}
           <View style={s.header}>
             <View style={s.logoRow}>
-              <Image source={require("../../assets/adaptive-icon.png")} style={s.logoImg} resizeMode="contain" />
+              <Image source={require("../../assets/adaptive-icon1.png")} style={s.logoImg} resizeMode="contain" />
               <Text style={s.logoBrand}>
                 Cashflow <Text style={s.logoGreen}>Trader</Text>
               </Text>

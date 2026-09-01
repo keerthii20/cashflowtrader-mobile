@@ -42,9 +42,13 @@ import { journalApi } from "../src/api/journal";
 import { API_BASE } from "../src/api/client";
 import { tokenService } from "../src/services/tokenService";
 import { useAlert } from "../src/context/AlertContext";
+import { useChallengeGate } from "../src/hooks/useChallengeGate";
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
 import { PRIMARY, RED, AMBER, GRAY, tone, Badge, LevelChip, Section } from "../components/analysis/AnalysisShared";
 import { TAB_ROUTES } from "../src/constants/routes";
+import AiCoachCard from "../components/journal/AiCoachCard";
+import WeeklySnapshotCard from "../components/journal/WeeklySnapshotCard";
+import PatternDetectionCard from "../components/journal/PatternDetectionCard";
 
 const STEPS_SETUP = [
   "Reading candle structure…",
@@ -204,6 +208,14 @@ function Slot({ label, required, preview, onPick, onClear, showOptions, showAler
 export default function ChartAnalyzeScreen({ navigation }) {
   const { showAlert, showOptions, showConfirm } = useAlert();
 
+  // P15.16: Chart Analyze (+ its Weekly AI Snapshot / Pattern Detection / AI Trading Coach
+  // sections) is a paid-challenge feature on web
+  // (App.jsx: <Route path="trading/analyse" element={<ProtectedRoute requireChallengeUnlocked>}>)
+  // — this screen had no equivalent check, reachable via the same MarketScreen -> One-Click
+  // Analysis -> Trade Plan -> Chart Analyze chain that had no gate anywhere in it.
+  const canAccess = useChallengeGate(navigation);
+  if (!canAccess) return null;
+
   const [style, setStyle] = useState("intraday");
   const [quota, setQuota] = useState(null);
   const [packs, setPacks] = useState([]);
@@ -231,6 +243,11 @@ export default function ChartAnalyzeScreen({ navigation }) {
   const [intradaySession, setIntradaySession] = useState(null);
   const intradayStepTimer = useRef(null);
 
+  // P15.14: stats for Weekly AI Snapshot / Pattern Detection — matches web JournalList.jsx:9-19's
+  // own independent `load()` fetching the same /journal/analytics/dashboard endpoint (a separate
+  // fetch from AutoJournalPage's, not shared state — web itself re-fetches it here too).
+  const [stats, setStats] = useState(null);
+
   const outOfCredits = quota && quota.remaining <= 0;
   const lowConf = result?.detection?.confidence === "low";
 
@@ -252,7 +269,13 @@ export default function ChartAnalyzeScreen({ navigation }) {
       setRecent(data || []);
     } catch { /* ignore */ }
   };
-  useEffect(() => { fetchQuota(); fetchRecent(); }, []);
+  const fetchStats = async () => {
+    try {
+      const { data } = await journalApi.analyticsDashboard();
+      setStats(data);
+    } catch { /* matches web's try/catch swallowing the error and leaving stats null */ }
+  };
+  useEffect(() => { fetchQuota(); fetchRecent(); fetchStats(); }, []);
 
   useEffect(() => {
     if (result?.detection?.confidence === "low") {
@@ -759,6 +782,19 @@ export default function ChartAnalyzeScreen({ navigation }) {
                 </View>
               ))}
             </ScrollView>
+          </View>
+        )}
+
+        {/* Weekly AI Snapshot / Pattern Detection / AI Trading Coach — web equivalent:
+            JournalList.jsx:35-78's `{stats && (<div className="space-y-3">...3 Collapsibles...
+            </div>)}`. Order matches web exactly: Weekly Snapshot, then Pattern Detection, then
+            AI Trading Coach — do not reorder. Nothing in this block renders until `stats` has
+            loaded, same as web (no loading skeleton shown here either, matching that exactly). */}
+        {!!stats && (
+          <View style={{ marginTop: 24, gap: 12 }}>
+            <WeeklySnapshotCard stats={stats} />
+            <PatternDetectionCard stats={stats} />
+            <AiCoachCard />
           </View>
         )}
       </ScrollView>

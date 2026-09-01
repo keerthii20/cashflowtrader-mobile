@@ -44,6 +44,38 @@ export function tzOffsetLabel(tz) {
   return `GMT ${sign}${hh}:${mm}`;
 }
 
+// P15.21 Task 7 — ported from web src/lib/tz.js (previously missing here entirely, which was
+// the root cause of Profile's timezone picker being a stub). Same fallback list, same detection
+// logic, same label format — nothing invented.
+const FALLBACK_TZS = [
+  "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "America/Chicago",
+  "Europe/London", "Europe/Paris", "Europe/Berlin", "Asia/Dubai", "Asia/Singapore",
+  "Asia/Tokyo", "Asia/Hong_Kong", "Australia/Sydney", "UTC",
+];
+
+// Intl.supportedValuesOf is a newer ECMA-402 API; Hermes support varies by RN/Hermes version.
+// Falls back to a short curated list, exactly matching web's own defensive behavior for
+// environments where it's unavailable — not a mobile-specific compromise.
+export function allTimezones() {
+  try {
+    if (typeof Intl.supportedValuesOf === "function") return Intl.supportedValuesOf("timeZone");
+  } catch (e) { /* noop */ }
+  return FALLBACK_TZS;
+}
+
+export function detectTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch (e) {
+    return "";
+  }
+}
+
+export function tzLabel(tz) {
+  if (!tz) return "";
+  return `${tz.replace(/_/g, " ")} (${tzOffsetLabel(tz)})`;
+}
+
 // "17:00" / "5:00 PM" -> "5:00 PM" — matches web's formatTimeSlot exactly.
 export function formatTimeSlot(slot) {
   const p = parseSlot(slot);

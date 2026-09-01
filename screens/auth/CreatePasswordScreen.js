@@ -20,15 +20,21 @@ import { useAuth } from "../../src/hooks/useAuth";
 import { useAlert } from "../../src/context/AlertContext";
 import { extractApiError } from "../../src/utils/apiError";
 
-// Web flow (PasswordFlowModal.jsx, mode="create" — needs:"none"):
-//   on mount -> POST /profile/password/create/start {} -> step "set"
-//   step "set" -> POST /profile/password/create/verify {code, new_password} -> forced re-auth
-// No email/current-password step (none exists yet for a social-only account) and no "resend
-// code" link — web only shows resend for mode="forgot" (PasswordFlowModal.jsx's mode==="forgot"
-// gate around that button). Reuses the same OTP+set-password screen structure and validation as
-// ForgotPasswordScreen.js rather than a parallel implementation.
-export default function CreatePasswordScreen({ navigation }) {
-  const [step, setStep] = useState("loading");
+// Web flow (PasswordFlowModal.jsx) — unified for both modes, mirrored here the same way:
+//   mode="create" (needs:"none"): on mount -> POST /profile/password/create/start {} -> step "set"
+//   mode="change" (needs:"current"): step "request" (current password) ->
+//     POST /profile/password/change/start {current_password} -> step "set" ->
+//     POST /profile/password/change/verify {code, new_password} -> forced re-auth
+// Both finish the same way: web's own comment (PasswordFlowModal.jsx:69-77) confirms both
+// "change" and "create" invalidate every session and force a fresh sign-in — same as this
+// screen already did for create. No "resend code" link — web only shows that for mode="forgot".
+// P15.21 Task 8: extended from create-only to also handle "change", reusing the exact same
+// OTP+set-password step rather than building a second, parallel screen.
+export default function CreatePasswordScreen({ navigation, route }) {
+  const mode = route?.params?.mode === "change" ? "change" : "create";
+
+  const [step, setStep] = useState(mode === "create" ? "loading" : "request");
+  const [current, setCurrent] = useState("");
   const [code, setCode] = useState("");
   const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
@@ -41,6 +47,7 @@ export default function CreatePasswordScreen({ navigation }) {
   const { showAlert } = useAlert();
 
   useEffect(() => {
+    if (mode !== "create") return;
     let active = true;
     (async () => {
       try {
@@ -58,7 +65,28 @@ export default function CreatePasswordScreen({ navigation }) {
     })();
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mode]);
+
+  // mode="change" only — matches web's startReq() for mode==="change" (PasswordFlowModal.jsx:53-56).
+  const startChange = async () => {
+    if (!current) {
+      setError("Enter your current password.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await profileApi.changePasswordStart(current);
+      setSentTo(data.sent_to || "");
+      setDevOtp(data.dev_otp || "");
+      setCode("");
+      setError("");
+      setStep("set");
+    } catch (e) {
+      setError(extractApiError(e) || "Could not send code.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const finish = async () => {
     if (code.length !== 6) {
@@ -75,13 +103,21 @@ export default function CreatePasswordScreen({ navigation }) {
     }
     setBusy(true);
     try {
-      await profileApi.createPasswordVerify(code, pw1);
-      // Setting a password invalidates every active session for this account, including this one
-      // (backend bumps session_version) — sign back in with the new password rather than let this
-      // device's next request fail later with a misleading error, matching web's forced
+      if (mode === "change") {
+        await profileApi.changePasswordVerify(code, pw1);
+      } else {
+        await profileApi.createPasswordVerify(code, pw1);
+      }
+      // Setting/changing a password invalidates every active session for this account, including
+      // this one (backend bumps session_version) — sign back in with the new password rather than
+      // let this device's next request fail later with a misleading error, matching web's forced
       // re-auth + "Please sign in again" copy exactly (PasswordFlowModal.jsx:69-77).
       await logout();
-      showAlert({ type: "success", title: "Password Created", message: "Password updated. Please sign in again." });
+      showAlert({
+        type: "success",
+        title: mode === "change" ? "Password Changed" : "Password Created",
+        message: "Password updated. Please sign in again.",
+      });
     } catch (e) {
       setError(extractApiError(e));
     } finally {
@@ -103,14 +139,38 @@ export default function CreatePasswordScreen({ navigation }) {
 
             <View style={styles.card}>
               <View style={styles.chip}>
-                <Text style={styles.chipText}>Create Password</Text>
+                <Text style={styles.chipText}>{mode === "change" ? "Change Password" : "Create Password"}</Text>
               </View>
 
-              <Text style={styles.title}>Set a password to{"\n"}
-                <Text style={{ color: PRIMARY }}>also sign in with email.</Text>
-              </Text>
+              {mode === "create" ? (
+                <Text style={styles.title}>Set a password to{"\n"}
+                  <Text style={{ color: PRIMARY }}>also sign in with email.</Text>
+                </Text>
+              ) : (
+                // Matches web's DialogDescription for non-create modes exactly
+                // (PasswordFlowModal.jsx:94-96): "Secured with an email verification code."
+                <Text style={styles.title}>Secured with an{"\n"}
+                  <Text style={{ color: PRIMARY }}>email verification code.</Text>
+                </Text>
+              )}
 
-              {step === "loading" ? (
+              {step === "request" ? (
+                <>
+                  <Text style={authBaseStyles.label}>CURRENT PASSWORD</Text>
+                  <AuthInput
+                    value={current}
+                    onChangeText={(v) => { setCurrent(v); setError(""); }}
+                    placeholder="Current password"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    leftIcon="lock-closed-outline"
+                  />
+                  <PrimaryButton onPress={startChange} loading={busy} disabled={busy} style={{ marginTop: 8 }}>
+                    Send Verification Code
+                  </PrimaryButton>
+                </>
+              ) : step === "loading" ? (
                 <View style={styles.loadingWrap}>
                   <ActivityIndicator size="small" color={PRIMARY} />
                 </View>

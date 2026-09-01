@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Animated, Image, ActivityIndicator, Modal, TextInput,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Animated, Image, ActivityIndicator, Modal,
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,11 +19,14 @@ import { challengeApi } from "../../src/api/challenge";
 const VSL_VIDEO_URL = "https://player.vimeo.com/video/1207635619?title=0&byline=0&portrait=0&dnt=1&muted=0";
 const VSL_POSTER = require("../../assets/vsl-poster.png");
 
+// P15.12: re-read ChallengeLanding.jsx:12-17 fresh — these 4 labels/icons were previously
+// invented wording that didn't match web at all. Fixed to web's exact BENEFITS array
+// (Crosshair/ShieldCheck/Smile/TrendingUp -> nearest Ionicons equivalents).
 const BENEFITS = [
-  { icon: "stats-chart-outline",      a: "Monthly",       b: "Income"    },
-  { icon: "shield-checkmark-outline", a: "Confident",     b: "Decisions" },
-  { icon: "happy-outline",            a: "Less Stress",   b: "Trading"   },
-  { icon: "aperture-outline",         a: "Proven Daily",  b: "Process"   },
+  { icon: "locate-outline",           a: "Clear",       b: "Strategy" },
+  { icon: "shield-checkmark-outline", a: "Consistent",  b: "Results"  },
+  { icon: "happy-outline",            a: "Less Stress", b: "More Freedom" },
+  { icon: "trending-up-outline",      a: "Steady",      b: "Income"   },
 ];
 
 // Same-technology WebView embed as SecureVideoPlayer, without the lesson-video watermark/Mux
@@ -71,22 +74,14 @@ export default function ChallengeLanding({ data, onPurchased }) {
   const [busy, setBusy] = useState(false);
   const [playingVsl, setPlayingVsl] = useState(false);
 
-  // Price + coupon — mirrors web Checkout.jsx's checkout-card exactly. Web's own already-purchased
-  // dashboard buy flow (Challenge.jsx's pitch-card) never shows a price/coupon UI at all — it's
-  // dead code, unreachable behind the never-purchased early-return — so Checkout.jsx (the one
-  // *reachable* place web shows a price+coupon combo to an already-authenticated buyer, since it
-  // doesn't gate the coupon UI on being a guest) is the real source of truth this ports.
-  const [price, setPrice] = useState(null);
-  const [showCouponBox, setShowCouponBox] = useState(false);
-  const [couponInput, setCouponInput] = useState("");
-  const [couponBusy, setCouponBusy] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    challengeApi.getChallengePrice().then((r) => { if (active) setPrice(r.data); }).catch(() => {});
-    return () => { active = false; };
-  }, []);
+  // P15.12: the price+coupon card here was a confirmed invented-UX bug. Fresh re-read of
+  // ChallengeLanding.jsx's own handleUnlock (the actual source of truth for THIS screen) shows
+  // an already-authenticated user's click goes straight to Razorpay with zero price/coupon UI —
+  // that combo only exists on the separate Checkout.jsx page, reached by anonymous visitors via
+  // `if (!user) navigate("/checkout/...")`, which a logged-in mobile user structurally can never
+  // hit. Removed the price/coupon state, the fetch, and the card entirely — not ported from a
+  // screen this one doesn't actually correspond to. challengeApi.getChallengePrice/validateCoupon
+  // are now unused by this file as a result (left in src/api/challenge.js, undeleted).
 
   // Pulsing badge dot (matches web `animate-pulse`)
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
@@ -106,30 +101,13 @@ export default function ChallengeLanding({ data, onPurchased }) {
   // presenting the same player full-screen instead).
   const watchVsl = () => setPlayingVsl(true);
 
-  const applyCoupon = async () => {
-    const code = couponInput.trim();
-    if (!code) return;
-    setCouponBusy(true);
-    try {
-      const { data: d } = await challengeApi.validateCoupon(code);
-      setAppliedCoupon(d);
-      setShowCouponBox(false);
-      showAlert({ type: "success", title: "Coupon Applied", message: `Coupon "${d.code}" applied.` });
-    } catch (e) {
-      setAppliedCoupon(null);
-      showAlert({ type: "error", title: "Invalid Coupon", message: e?.response?.data?.detail || "Invalid or expired coupon code." });
-    } finally {
-      setCouponBusy(false);
-    }
-  };
-
-  const removeCoupon = () => { setAppliedCoupon(null); setCouponInput(""); };
-
-  // Payment / unlock — mirrors web Challenge.jsx handleBuy with react-native-razorpay
+  // Payment / unlock — mirrors web ChallengeLanding.jsx's authenticated-user handleUnlock branch
+  // exactly (Landing.jsx:65-133): no coupon code is passed, matching payment.createChallengeOrder()
+  // taking no arguments there.
   const handleUnlock = async () => {
     setBusy(true);
     try {
-      const order = await challengeApi.createOrder(appliedCoupon?.code).then((r) => r.data);
+      const order = await challengeApi.createOrder().then((r) => r.data);
 
       // Mock mode (test/dev environment) — skip checkout, verify directly
       if (order.mock) {
@@ -231,9 +209,9 @@ export default function ChallengeLanding({ data, onPurchased }) {
         <Text style={styles.neonText}>Start Your 21 Days Challenge</Text>
       </Text>
 
-      {/* Sub headline */}
+      {/* Sub headline — P15.12: was invented wording, fixed to ChallengeLanding.jsx:198-200 exactly */}
       <Text style={styles.heroSub}>
-        Build more confidence. Trade with more clarity. Create consistent monthly income.
+        21 days to more confidence, clarity, and consistent monthly income from the markets.
       </Text>
 
       {/* Benefits — 4 columns in one row (matches web grid-cols-4 gap-2) */}
@@ -252,7 +230,9 @@ export default function ChallengeLanding({ data, onPurchased }) {
         style={styles.vslThumb}
         activeOpacity={0.9}
       >
-        <Image source={VSL_POSTER} style={styles.vslPosterImg} resizeMode="cover" />
+        {/* P15.21 Task 1: web's poster uses object-contain (ChallengeLanding.jsx:245), not
+            object-cover — "cover" was cropping/zooming the poster. */}
+        <Image source={VSL_POSTER} style={styles.vslPosterImg} resizeMode="contain" />
         <View style={styles.vslPosterScrim} />
         <View style={styles.playCircle}>
           <Ionicons name="play" size={32} color="#000" style={{ marginLeft: 3 }} />
@@ -263,94 +243,29 @@ export default function ChallengeLanding({ data, onPurchased }) {
         <VslPlayer onClose={() => setPlayingVsl(false)} />
       </Modal>
 
-      {/* Primary CTA — "Watch The 4-Minute Introduction" */}
-      <TouchableOpacity onPress={watchVsl} style={styles.primaryCta} activeOpacity={0.9}>
-        <View style={styles.playIconCircle}>
-          <Ionicons name="play" size={16} color={PRIMARY} style={{ marginLeft: 2 }} />
-        </View>
-        <Text style={styles.primaryCtaText}>Watch The 4-Minute Introduction</Text>
-      </TouchableOpacity>
-
-      {/* Lock microcopy */}
-      <View style={styles.microcopyRow}>
-        <Ionicons name="lock-closed" size={15} color={`${PRIMARY}cc`} />
-        <Text style={styles.microcopyText}>Unlock Day One After Watching</Text>
-      </View>
-
-      {/* Price + coupon — mirrors web Checkout.jsx's checkout-card */}
-      {price?.amount != null && (
-        <View style={styles.priceCard}>
-          <Text style={styles.priceLabel}>{appliedCoupon ? "You Pay" : "Price"}</Text>
-          <Text style={styles.priceValue}>
-            {appliedCoupon
-              ? `₹${Math.round(appliedCoupon.final_amount / 100).toLocaleString("en-IN")}`
-              : `₹${Math.round(price.amount / 100).toLocaleString("en-IN")}`}
-          </Text>
-
-          {appliedCoupon ? (
-            <View style={styles.couponAppliedBox}>
-              <View style={styles.couponBadge}>
-                <Ionicons name="pricetag" size={13} color="#000" />
-                <Text style={styles.couponBadgeText}>
-                  {appliedCoupon.discount_type === "percent" ? `${appliedCoupon.discount_value}%` : `₹${Math.round(appliedCoupon.discount / 100)}`} OFF APPLIED
-                </Text>
-              </View>
-              <Text style={styles.couponCodeText}>{appliedCoupon.code}</Text>
-              {appliedCoupon.usage_limit > 0 && (
-                <Text style={styles.couponLimitText}>Limited to First {appliedCoupon.usage_limit} Members</Text>
-              )}
-              <TouchableOpacity onPress={removeCoupon}>
-                <Text style={styles.couponRemoveText}>Remove coupon</Text>
-              </TouchableOpacity>
-            </View>
-          ) : showCouponBox ? (
-            <View style={styles.couponInputRow}>
-              <TextInput
-                value={couponInput}
-                onChangeText={(v) => setCouponInput(v.toUpperCase())}
-                placeholder="Coupon code"
-                placeholderTextColor="rgba(255,255,255,0.30)"
-                autoCapitalize="characters"
-                style={styles.couponInput}
-              />
-              <TouchableOpacity
-                onPress={applyCoupon}
-                disabled={couponBusy || !couponInput.trim()}
-                style={[styles.couponApplyBtn, (couponBusy || !couponInput.trim()) && { opacity: 0.4 }]}
-              >
-                {couponBusy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.couponApplyText}>Apply</Text>}
-              </TouchableOpacity>
-            </View>
+      {/* Primary CTA — P15.12: web has exactly ONE CTA here (ChallengeLanding.jsx:252-270), and it
+          IS the payment trigger directly, not a "watch intro" button. The VSL thumbnail above is
+          the only play-video trigger, matching web's separate vsl-player div. Removed the old
+          "Watch The 4-Minute Introduction" button, the lock microcopy row, and the price/coupon
+          card (all either invented or belonging to a different, unreachable-from-here screen). */}
+      <TouchableOpacity onPress={handleUnlock} disabled={busy} style={styles.primaryCta} activeOpacity={0.9}>
+        <View style={styles.ctaIconCircle}>
+          {busy ? (
+            <ActivityIndicator size="small" color={PRIMARY} />
           ) : (
-            <TouchableOpacity onPress={() => setShowCouponBox(true)}>
-              <Text style={styles.couponToggleText}>Have a coupon code?</Text>
-            </TouchableOpacity>
+            <Ionicons name="trophy" size={26} color={PRIMARY} />
           )}
-
-          <View style={styles.priceFeatureRow}>
-            <View style={styles.priceFeature}>
-              <Ionicons name="shield-checkmark-outline" size={18} color={PRIMARY} />
-              <Text style={styles.priceFeatureText}>One-Time Payment</Text>
-            </View>
-            <View style={styles.priceFeature}>
-              <Ionicons name="flash-outline" size={18} color={PRIMARY} />
-              <Text style={styles.priceFeatureText}>Instant Access</Text>
-            </View>
-          </View>
         </View>
-      )}
-
-      {/* Footer CTA — payment unlock */}
-      <TouchableOpacity
-        onPress={handleUnlock}
-        disabled={busy}
-        style={styles.footerCta}
-        activeOpacity={0.7}
-      >
-        <Ionicons name="lock-closed-outline" size={14} color="rgba(255,255,255,0.45)" />
-        <Text style={styles.footerCtaText}>
-          {busy ? "Processing…" : "Your transformation starts with one decision."}
-        </Text>
+        <View style={{ alignItems: "flex-start" }}>
+          <Text style={styles.primaryCtaText}>
+            {busy ? "Processing…" : "Join 21 Days Challenge"}
+          </Text>
+          {!busy && (
+            <Text style={styles.primaryCtaSubtext}>
+              Transform Your Trading. Transform Your Life.
+            </Text>
+          )}
+        </View>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -506,189 +421,48 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.5)",
   },
 
-  // Price + coupon card — mirrors web Checkout.jsx's checkout-card
-  priceCard: {
-    width: "100%",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.10)",
-    backgroundColor: "rgba(10,10,10,0.8)",
-    padding: 20,
-    marginBottom: 20,
-  },
-  priceLabel: {
-    color: "rgba(255,255,255,0.45)",
-    fontFamily: BODY.regular,
-    fontSize: 13,
-  },
-  priceValue: {
-    color: PRIMARY,
-    fontFamily: DISPLAY.extraBold,
-    fontSize: 32,
-    marginTop: 2,
-  },
-  couponAppliedBox: {
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.10)",
-    borderRadius: 10,
-    backgroundColor: "rgba(0,0,0,0.30)",
-    padding: 12,
-    alignItems: "center",
-  },
-  couponBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: PRIMARY,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  couponBadgeText: {
-    color: "#000",
-    fontFamily: DISPLAY.bold,
-    fontSize: 11,
-  },
-  couponCodeText: {
-    marginTop: 10,
-    color: PRIMARY,
-    fontFamily: MONO.regular,
-    fontWeight: "700",
-    fontSize: 13,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(57,255,20,0.40)",
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-  },
-  couponLimitText: {
-    marginTop: 10,
-    color: "rgba(255,255,255,0.50)",
-    fontFamily: BODY.regular,
-    fontSize: 11,
-  },
-  couponRemoveText: {
-    marginTop: 10,
-    color: "rgba(255,255,255,0.30)",
-    fontFamily: MONO.regular,
-    fontSize: 10,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  couponInputRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 14,
-  },
-  couponInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.10)",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: "#fff",
-    fontFamily: MONO.regular,
-    fontSize: 13,
-  },
-  couponApplyBtn: {
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    justifyContent: "center",
-  },
-  couponApplyText: {
-    color: "rgba(255,255,255,0.70)",
-    fontFamily: MONO.regular,
-    fontSize: 11,
-    textTransform: "uppercase",
-  },
-  couponToggleText: {
-    marginTop: 14,
-    color: "rgba(255,255,255,0.40)",
-    fontFamily: MONO.regular,
-    fontSize: 11,
-    textTransform: "uppercase",
-  },
-  priceFeatureRow: {
-    flexDirection: "row",
-    marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.10)",
-  },
-  priceFeature: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-  },
-  priceFeatureText: {
-    color: "rgba(255,255,255,0.75)",
-    fontFamily: BODY.regular,
-    fontSize: 11,
-  },
-
-  // Primary CTA — web: py-5=20px, text-base=16px, rounded-2xl, gap-2.5=10px, mt-4=16px below
+  // Primary CTA — matches web's single button exactly (ChallengeLanding.jsx:252-270): a black
+  // icon circle (Trophy / spinner) on the left, "Join 21 Days Challenge" + subtext stacked right.
+  // web: py-4 sm:py-5, rounded-2xl, gap-3 sm:gap-4, w-11 h-11 sm:w-14 sm:h-14 icon circle.
   primaryCta: {
     width: "100%",
     backgroundColor: "#39FF14",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
-    paddingVertical: 20,
+    gap: 14,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
     borderRadius: 16,
     shadowColor: "#39FF14",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.55,
     shadowRadius: 20,
-    marginBottom: 16,
   },
-  // web: w-9 h-9 = 36px circle
-  playIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  ctaIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: "#000",
     justifyContent: "center",
     alignItems: "center",
+    flexShrink: 0,
   },
-  // web: text-base=16px font-black
+  // web: font-badge text-2xl sm:text-3xl uppercase
   primaryCtaText: {
     color: "#000",
+    fontFamily: DISPLAY.extraBold,
+    fontSize: 22,
+    textTransform: "uppercase",
+    letterSpacing: 0.2,
+  },
+  // web: font-badge text-xs sm:text-sm tracking-wide text-black/70 uppercase
+  primaryCtaSubtext: {
+    color: "rgba(0,0,0,0.70)",
     fontFamily: DISPLAY.bold,
-    fontSize: 16,
-    letterSpacing: 0.1,
-  },
-
-  // Lock microcopy — web: text-base=16px, mt-4=16px above, mt-7=28px below
-  microcopyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    justifyContent: "center",
-    marginBottom: 28,
-  },
-  microcopyText: {
-    color: "rgba(255,255,255,0.60)",
-    fontFamily: BODY.regular,
-    fontSize: 15,
-  },
-
-  // Footer CTA — web: text-sm=14px, gap-2=8px
-  footerCta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    justifyContent: "center",
-    paddingVertical: 8,
-  },
-  footerCtaText: {
-    color: "rgba(255,255,255,0.45)",
-    fontFamily: BODY.regular,
-    fontSize: 14,
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+    marginTop: 2,
   },
 });

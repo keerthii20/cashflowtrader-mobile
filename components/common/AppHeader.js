@@ -9,7 +9,7 @@ export default function AppHeader({ onMenuPress, showMenuButton = true }) {
     <View style={styles.header}>
       <View style={styles.logoRow}>
         <Image
-          source={require("../../assets/adaptive-icon.png")}
+          source={require("../../assets/adaptive-icon1.png")}
           style={styles.logo}
           resizeMode="contain"
         />

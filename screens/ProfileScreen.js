@@ -27,9 +27,11 @@ import { useAvatarUrl } from "../src/lib/avatar";
 import { profileApi } from "../src/api/profile";
 import { currencySymbol } from "../src/utils/format";
 import { extractApiError } from "../src/utils/apiError";
+import { allTimezones, detectTimezone, tzLabel, tzOffsetLabel } from "../src/utils/tz";
 import client from "../src/api/client";
 import { useAlert } from "../src/context/AlertContext";
 import { APP_ROUTES } from "../src/constants/routes";
+import { LinearGradient } from "expo-linear-gradient";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -114,7 +116,12 @@ function PickerTrigger({ label, displayValue, placeholder, onPress }) {
   );
 }
 
-function PickerModal({ visible, title, options, selectedValue, onSelect, onClose }) {
+function PickerModal({ visible, title, options, selectedValue, onSelect, onClose, searchValue, onSearchChange, searchPlaceholder }) {
+  // searchValue/onSearchChange are optional — only Timezone's list is long enough to need
+  // filtering (matches web's TimezoneSelect having a search box that Currency/Archetype's
+  // pickers don't). Omitting them (Currency/Archetype's existing call sites) renders exactly
+  // as before.
+  const searchable = typeof onSearchChange === "function";
   return (
     <Modal
       visible={visible}
@@ -131,6 +138,17 @@ function PickerModal({ visible, title, options, selectedValue, onSelect, onClose
               <Ionicons name="close" size={22} color="#666" />
             </TouchableOpacity>
           </View>
+          {searchable && (
+            <TextInput
+              style={styles.modalSearchInput}
+              value={searchValue}
+              onChangeText={onSearchChange}
+              placeholder={searchPlaceholder || "Search…"}
+              placeholderTextColor="rgba(255,255,255,0.35)"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          )}
           <FlatList
             data={options}
             keyExtractor={(item) => item.value}
@@ -154,6 +172,9 @@ function PickerModal({ visible, title, options, selectedValue, onSelect, onClose
                 )}
               </TouchableOpacity>
             )}
+            ListEmptyComponent={
+              searchable ? <Text style={styles.modalEmptyText}>No timezone found.</Text> : null
+            }
           />
         </View>
       </TouchableOpacity>
@@ -214,6 +235,8 @@ export default function ProfileScreen({ navigation }) {
   // ── Picker modal visibility ────────────────────────────────────────────────
   const [archetypePickerOpen, setArchetypePickerOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+  const [timezonePickerOpen, setTimezonePickerOpen] = useState(false);
+  const [timezoneSearch, setTimezoneSearch] = useState("");
 
   // ── Queries ────────────────────────────────────────────────────────────────
   const {
@@ -263,6 +286,15 @@ export default function ProfileScreen({ navigation }) {
       currency: profile.currency ?? "USD",
       trader_archetype: profile.trader_archetype ?? "",
     });
+    // Auto-detect timezone on first visit if none stored, then persist silently — matches
+    // web Profile.jsx:113-118 exactly.
+    if (!profile.timezone) {
+      const det = detectTimezone();
+      if (det) {
+        setForm((f) => ({ ...f, timezone: det }));
+        profileApi.update({ timezone: det }).then(() => refresh()).catch(() => {});
+      }
+    }
   }, [profile]);
 
   // ── Derived values ─────────────────────────────────────────────────────────
@@ -272,6 +304,15 @@ export default function ProfileScreen({ navigation }) {
     { value: "", label: "Auto (from onboarding)" },
     ...archetypeData.map((a) => ({ value: a.name, label: a.name })),
   ], [archetypeData]);
+
+  // Timezone options — matches web's TimezoneSelect.jsx exactly: name + GMT offset per row,
+  // filtered by the search box. allTimezones()/tzOffsetLabel() are the same functions web uses.
+  const timezoneOptions = useMemo(() => {
+    const q = timezoneSearch.trim().toLowerCase();
+    return allTimezones()
+      .filter((tz) => !q || tz.toLowerCase().includes(q))
+      .map((tz) => ({ value: tz, label: `${tz.replace(/_/g, " ")}  ·  ${tzOffsetLabel(tz)}` }));
+  }, [timezoneSearch]);
 
   const avatarInitial = (user?.name || user?.email || "T").trim().charAt(0).toUpperCase();
 
@@ -310,6 +351,21 @@ export default function ProfileScreen({ navigation }) {
       showAlert({ type: "error", title: "Error", message: extractApiError(e) });
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Timezone saves immediately on selection, separate from the batched Save Profile button —
+  // matches web's saveTimezone() exactly (Profile.jsx:160-168). Not part of `editable` in
+  // handleSaveProfile above (mobile & timezone are both excluded there, same as web).
+  const saveTimezone = async (tz) => {
+    setForm((f) => ({ ...f, timezone: tz }));
+    try {
+      await profileApi.update({ timezone: tz });
+      await refresh();
+      await refetchProfile();
+      showAlert({ type: "success", title: "Saved", message: "Timezone updated." });
+    } catch (e) {
+      showAlert({ type: "error", title: "Error", message: extractApiError(e) || "Could not update timezone." });
     }
   };
 
@@ -392,7 +448,13 @@ export default function ProfileScreen({ navigation }) {
 
           {/* ───── Identity / Hero ───── */}
           <View style={[styles.card, styles.heroCard]}>
-            {/* Green glow orb — matches web absolute -top-24 -right-24 blob */}
+            {/* Green glow orb — matches web's -top-24 -right-24 w-72 h-72 blur-3xl blob
+                (Profile.jsx:216). RN has no native blur without an extra dependency (Task 10
+                rules disallow adding one), so the soft edge is approximated with concentric
+                rings of decreasing opacity/increasing size instead of a single hard-edged
+                circle — closest same-effect result RN allows here. */}
+            <View style={styles.heroGlowOuter} pointerEvents="none" />
+            <View style={styles.heroGlowMid} pointerEvents="none" />
             <View style={styles.heroGlow} pointerEvents="none" />
 
             <View style={styles.identityRow}>
@@ -401,9 +463,17 @@ export default function ProfileScreen({ navigation }) {
                 {avatarUrl ? (
                   <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
                 ) : (
-                  <View style={styles.avatar}>
+                  // Matches web's bg-gradient-to-br from-neon to-[#127a0a] (Profile.jsx:220) —
+                  // was a flat backgroundColor before; expo-linear-gradient is already a
+                  // project dependency (used in WithdrawalsCard.js), no new library added.
+                  <LinearGradient
+                    colors={[PRIMARY, "#127a0a"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.avatar}
+                  >
                     <Text style={styles.avatarInitial}>{avatarInitial}</Text>
-                  </View>
+                  </LinearGradient>
                 )}
                 <TouchableOpacity
                   style={styles.cameraBtn}
@@ -508,12 +578,10 @@ export default function ProfileScreen({ navigation }) {
 
             <ProtectedField
               label="TIMEZONE"
-              value={form.timezone}
+              value={form.timezone ? tzLabel(form.timezone) : "Not set"}
               verified={!!form.timezone}
               changeLabel={form.timezone ? "Change" : "Set"}
-              onChangePress={() =>
-                showAlert({ type: "info", title: "Change Timezone", message: "Use the web app to select your timezone." })
-              }
+              onChangePress={() => { setTimezoneSearch(""); setTimezonePickerOpen(true); }}
             />
 
             <PickerTrigger
@@ -601,10 +669,10 @@ export default function ProfileScreen({ navigation }) {
               {user?.has_password ? (
                 <TouchableOpacity
                   style={styles.changeBtn}
-                  onPress={() => {
-                    // Scroll to Change Password section below
-                    showAlert({ type: "info", title: "Change Password", message: "Use the Change Password section below to update your password." });
-                  }}
+                  // P15.21 Task 8: was a stub alert pointing at the inline form below. Web's
+                  // equivalent button (Profile.jsx:409) opens PasswordFlowModal mode="change" —
+                  // a genuinely separate OTP-based flow, not just a "scroll down" pointer.
+                  onPress={() => navigation.navigate(APP_ROUTES.CREATE_PASSWORD, { mode: "change" })}
                   activeOpacity={0.75}
                 >
                   <Text style={styles.changeBtnText}>Change Password</Text>
@@ -724,20 +792,6 @@ export default function ProfileScreen({ navigation }) {
             />
           </View>
 
-          {/* ───── Save Profile ───── */}
-          <TouchableOpacity
-            style={[styles.saveBtn, saving && styles.saveBtnBusy]}
-            onPress={handleSaveProfile}
-            disabled={saving}
-            activeOpacity={0.8}
-          >
-            {saving
-              ? <ActivityIndicator size="small" color="#000" />
-              : <Ionicons name="save-outline" size={18} color="#000" />
-            }
-            <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save Profile"}</Text>
-          </TouchableOpacity>
-
           {/* ───── Change Password ───── */}
           <View style={[styles.card, styles.cardLast]}>
             <SectionHeader icon="lock-closed-outline" label="Change Password" />
@@ -813,6 +867,27 @@ export default function ProfileScreen({ navigation }) {
           </View>
 
         </ScrollView>
+
+        {/* P15.21 Task 9: web's Save button is `position: sticky; bottom: 1rem` (Profile.jsx:508)
+            so it stays reachable while scrolling instead of only appearing at the very bottom.
+            React Native ScrollView has no sticky-within-scroll equivalent, so the closest
+            same-effect port is a fixed footer sibling to the ScrollView (inside the same
+            KeyboardAvoidingView, so it still shifts correctly above the keyboard on iOS) —
+            always visible, never scrolled away, same handleSaveProfile behavior unchanged. */}
+        <View style={styles.saveFooter}>
+          <TouchableOpacity
+            style={[styles.saveBtn, saving && styles.saveBtnBusy]}
+            onPress={handleSaveProfile}
+            disabled={saving}
+            activeOpacity={0.8}
+          >
+            {saving
+              ? <ActivityIndicator size="small" color="#000" />
+              : <Ionicons name="save-outline" size={18} color="#000" />
+            }
+            <Text style={styles.saveBtnText}>{saving ? "Saving..." : "Save Profile"}</Text>
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
 
       {/* ── AvatarStudio modal ── */}
@@ -836,6 +911,18 @@ export default function ProfileScreen({ navigation }) {
         selectedValue={form.currency}
         onSelect={(v) => update("currency", v)}
         onClose={() => setCurrencyPickerOpen(false)}
+      />
+
+      <PickerModal
+        visible={timezonePickerOpen}
+        title="Timezone"
+        options={timezoneOptions}
+        selectedValue={form.timezone}
+        onSelect={(v) => saveTimezone(v)}
+        onClose={() => setTimezonePickerOpen(false)}
+        searchValue={timezoneSearch}
+        onSearchChange={setTimezoneSearch}
+        searchPlaceholder="Search timezone…"
       />
     </ScreenLayout>
   );
@@ -886,7 +973,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 40,
+    // Extra bottom padding so the last field clears the fixed saveFooter below (Task 9) instead
+    // of being hidden behind it.
+    paddingBottom: 100,
     gap: 16,
   },
 
@@ -921,14 +1010,34 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 
-  // ── Hero glow orb — matches web absolute -top-24 -right-24 blur-3xl ────
+  // ── Hero glow orb — approximates web's -top-24 -right-24 w-72 h-72 blur-3xl (Profile.jsx:216)
+  // as 3 concentric, same-centered circles of decreasing size/increasing opacity, since RN has
+  // no blur without an extra dependency. Outer/largest = softest falloff, inner/smallest = core.
+  heroGlowOuter: {
+    position: "absolute",
+    top: -140,
+    right: -140,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: "rgba(57,255,20,0.05)",
+  },
+  heroGlowMid: {
+    position: "absolute",
+    top: -114,
+    right: -114,
+    width: 288,
+    height: 288,
+    borderRadius: 144,
+    backgroundColor: "rgba(57,255,20,0.08)",
+  },
   heroGlow: {
     position: "absolute",
-    top: -60,
-    right: -60,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
+    top: -80,
+    right: -80,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
     backgroundColor: "rgba(57,255,20,0.10)",
   },
 
@@ -979,7 +1088,8 @@ const styles = StyleSheet.create({
     shadowColor: PRIMARY,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.35,
-    shadowRadius: 15,
+    // Matches web's shadow-[0_0_30px_rgba(57,255,20,0.35)] (Profile.jsx:220) exactly — was 15.
+    shadowRadius: 30,
     elevation: 8,
   },
 
@@ -1029,8 +1139,14 @@ const styles = StyleSheet.create({
     lineHeight: 32,
   },
 
+  // P15.21 Task 10B: web's .neon-text is `text-shadow: 0 0 12px var(--neon-glow)` (index.css:142-144)
+  // — color alone was ported here before, missing the glow. Same textShadow values already
+  // established elsewhere in the app (ChallengeScreen.js's todayDayNum), not a new style invented.
   heroHeadingAccent: {
     color: PRIMARY,
+    textShadowColor: "rgba(57,255,20,0.45)",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 12,
   },
 
   identityHint: {
@@ -1394,6 +1510,18 @@ const styles = StyleSheet.create({
   },
 
   // ── Save button ──────────────────────────────────────────────────────────
+  // Fixed footer housing the Save button — RN's closest equivalent to web's
+  // `position: sticky; bottom: 1rem` (Task 9). Sits outside the ScrollView so it's always
+  // visible, never scrolls away, and never overlaps a field (scrollContent's extra
+  // paddingBottom keeps the last field clear of it).
+  saveFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+    backgroundColor: "#050505",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.08)",
+  },
   saveBtn: {
     backgroundColor: PRIMARY,
     borderRadius: 12,
@@ -1474,6 +1602,26 @@ const styles = StyleSheet.create({
     color: TEXT_COLOR,
     fontSize: 15,
     fontFamily: DISPLAY.bold,
+  },
+
+  modalSearchInput: {
+    marginHorizontal: 20,
+    marginBottom: 8,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: TEXT_COLOR,
+    fontSize: 14,
+  },
+
+  modalEmptyText: {
+    color: "rgba(255,255,255,0.4)",
+    fontSize: 13,
+    textAlign: "center",
+    paddingVertical: 24,
   },
 
   modalOption: {

@@ -26,6 +26,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import { journalApi } from "../src/api/journal";
+import { useChallengeGate } from "../src/hooks/useChallengeGate";
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
 import { PRIMARY, tone, Badge } from "../components/analysis/AnalysisShared";
 
@@ -100,6 +101,13 @@ const hd = StyleSheet.create({
 });
 
 export default function TradePlanScreen({ navigation, route }) {
+  // P15.16: Trade Plan is a paid-challenge feature on web
+  // (App.jsx: <Route path="trading/trade-plan" element={<ProtectedRoute requireChallengeUnlocked>}>)
+  // — this screen had no equivalent check, reachable via OneClickAnalysisScreen <-> ChartAnalyzeScreen
+  // cross-navigation with no gate anywhere in that chain.
+  const canAccess = useChallengeGate(navigation);
+  if (!canAccess) return null;
+
   const passedAnalysis = route.params?.analysis || null;
 
   const [analysis, setAnalysis] = useState(passedAnalysis);

@@ -19,9 +19,8 @@ import ScreenLayout from "../components/common/ScreenLayout";
 import { journalApi } from "../src/api/journal";
 import { tokenService } from "../src/services/tokenService";
 import { useAlert } from "../src/context/AlertContext";
-import { useAuth } from "../src/hooks/useAuth";
+import { useChallengeGate } from "../src/hooks/useChallengeGate";
 import { formatDate, formatMoney, moneyColor } from "../src/utils/format";
-import WithdrawalsCard from "../components/journal/WithdrawalsCard";
 import AutoJournalCard from "../components/journal/AutoJournalCard";
 
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
@@ -214,21 +213,13 @@ function TradeCard({ entry, onPress, onDelete }) {
 export default function JournalScreen({ navigation }) {
   const qc = useQueryClient();
   const { showAlert, showConfirm } = useAlert();
-  const { user } = useAuth();
 
   // Trading journal is a paid-challenge feature (backend's CurrentUser.requireChallengeUnlocked
   // is the real enforcement) — mirrors web's ProtectedRoute requireChallengeUnlocked exactly
-  // (App.jsx's /dashboard/auto-journal route), including the same accessLapsed check so an
-  // expired/blocked grant is treated the same as never having unlocked it. Redirects to Overview,
-  // same as web's <Navigate to="/dashboard" replace/>, rather than rendering a locked-state UI —
-  // web has no such screen here either.
-  const accessLapsed = user?.access_status === "expired" || user?.access_status === "blocked";
-  const canAccessJournal = (!!user?.challenge_unlocked && !accessLapsed) || !!user?.is_admin || !!user?.is_staff;
-  useEffect(() => {
-    if (!canAccessJournal) {
-      navigation.navigate("OverviewScreen");
-    }
-  }, [canAccessJournal, navigation]);
+  // (App.jsx's /dashboard/auto-journal route). P15.16: extracted into useChallengeGate so the
+  // identical formula is shared with OneClickAnalysisScreen/ChartAnalyzeScreen/TradePlanScreen/
+  // JournalNewScreen instead of being duplicated per-screen.
+  const canAccessJournal = useChallengeGate(navigation);
   if (!canAccessJournal) return null;
 
   const [q, setQ] = useState("");
@@ -382,10 +373,10 @@ export default function JournalScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* ── Withdrawals ─────────────────────────────────────────────────── */}
-        <View style={{ marginBottom: 12 }}>
-          <WithdrawalsCard onNavigate={(screen) => navigation.navigate(screen)} />
-        </View>
+        {/* P15.21 Task 4: WithdrawalsCard moved to ProgressScreen.js, matching web's
+            Progress.jsx:168 placement — it was rendered here before, which also incorrectly
+            hid it from non-challenge-unlocked users since this screen is gated and web's
+            Progress page is not. */}
 
         {/* ── AutoJournal ─────────────────────────────────────────────────── */}
         <View style={{ marginBottom: 12 }}>

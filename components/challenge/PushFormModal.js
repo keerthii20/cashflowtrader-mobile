@@ -7,11 +7,20 @@ import { PRIMARY } from "../auth/AuthStyles";
 import { DISPLAY, MONO, BODY } from "../../src/theme/typography";
 import { formsApi } from "../../src/api/forms";
 import { useAlert } from "../../src/context/AlertContext";
+import { visibleQuestions, pruneHiddenAnswers } from "../../src/lib/formVisibility";
 
 // Web equivalent: PushFormModal.jsx
 // Shows pending push-forms as a modal overlay.
 // Lifecycle: GET /forms/pending → filter questions → queue
 // Submit: POST /forms/{id}/respond; Dismiss: POST /forms/{id}/dismiss
+//
+// P15.11 fix: this modal previously indexed form.questions[idx] directly and submitted raw
+// answers, unlike web's PushFormModal.jsx (which resolves branching questions via
+// visibleQuestions()/pruneHiddenAnswers() from lib/formVisibility — the same utility
+// ChallengeScreen.js's FormItem already used correctly). A branching form would show a question
+// on mobile that should have been hidden by an earlier answer, and would submit stale
+// hidden-branch answers alongside the real ones. Now mirrors web's steps/last/progress/submit
+// logic exactly.
 
 export default function PushFormModal() {
   const { showAlert } = useAlert();
@@ -38,21 +47,24 @@ export default function PushFormModal() {
 
   const form = queue[0];
   if (!form) return null;
-  const q = form.questions[idx];
+  // Branching questions are resolved against the answers so far, so the step list shrinks/grows
+  // as the user answers — a hidden branch is never stepped through (matches web exactly).
+  const steps = visibleQuestions(form.questions, answers);
+  const q = steps[idx];
   if (!q) return null;
-  const last = idx === form.questions.length - 1;
+  const last = idx === steps.length - 1;
   const answered = !q?.required || (
     Array.isArray(answers[q.id])
       ? answers[q.id].length > 0
       : answers[q.id] !== undefined && answers[q.id] !== ""
   );
-  const progress = ((idx + 1) / form.questions.length) * 100;
+  const progress = ((idx + 1) / Math.max(steps.length, 1)) * 100;
 
   const next = async () => {
     if (!last) { setIdx((i) => i + 1); return; }
     setSubmitting(true);
     try {
-      await formsApi.respond(form.form_id, answers);
+      await formsApi.respond(form.form_id, pruneHiddenAnswers(form.questions, answers));
       showAlert({ type: "success", title: "Thanks", message: "Thanks for your feedback!" });
       setQueue((qq) => qq.slice(1));
       setIdx(0);

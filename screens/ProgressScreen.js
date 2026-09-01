@@ -20,6 +20,7 @@ import { progressApi } from "../src/api/progress";
 import { challengeApi } from "../src/api/challenge";
 import { journalApi } from "../src/api/journal";
 import { formatDate } from "../src/utils/format";
+import WithdrawalsCard from "../components/journal/WithdrawalsCard";
 
 // Matches web Progress.jsx's exact thresholds (30/70, not 50/75).
 function scoreFooterText(score) {
@@ -270,6 +271,16 @@ export default function ProgressScreen({ navigation }) {
               <Text style={styles.statFooter}>READY TO BEGIN</Text>
             )}
           </View>
+        </View>
+
+        {/* WITHDRAWALS — P15.21 Task 4: moved here from JournalScreen.js to match web's
+            Progress.jsx:168 placement exactly (<Withdrawals /> sits between the top stats
+            grid and Discipline Score there too). Was previously rendered inside the
+            challenge-gated Auto Journal screen, which incorrectly hid this from non-unlocked
+            users — web's Progress page carries no such gate. Same component, same props,
+            same API calls, same UI — only the parent screen changed. */}
+        <View style={{ marginBottom: 12 }}>
+          <WithdrawalsCard onNavigate={(screen) => navigation.navigate(screen)} />
         </View>
 
         {/* DISCIPLINE SCORE */}

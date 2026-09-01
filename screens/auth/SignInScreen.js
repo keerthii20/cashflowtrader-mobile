@@ -64,7 +64,7 @@ export default function SignInScreen({ navigation }) {
             <View style={styles.logoSection}>
               <View style={styles.logoGlow}>
                 <Image
-                  source={require("../../assets/adaptive-icon.png")}
+                  source={require("../../assets/adaptive-icon1.png")}
                   style={styles.logoImg}
                   resizeMode="contain"
                 />

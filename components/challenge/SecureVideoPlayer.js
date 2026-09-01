@@ -118,6 +118,13 @@ function PlayerBody({ url, day }) {
         style={s.webview}
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
+        // P15.21 Task 5: the embedded HTML always fills the WebView's own bounds exactly
+        // (overflow:hidden in buildHtml's inline <style>) — there is never anything to scroll
+        // inside it. Without this, the WebView still claims vertical drag gestures on Android,
+        // fighting the parent day-content ScrollView for the gesture. Video playback, fullscreen,
+        // controls, and the watermark are all unaffected — none of them depend on WebView-internal
+        // scrolling.
+        scrollEnabled={false}
         onLoadStart={() => setLoading(true)}
         onLoadEnd={() => setLoading(false)}
         onError={() => { setErrored(true); setLoading(false); }}

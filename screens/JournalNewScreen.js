@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { journalApi } from "../src/api/journal";
 import { uploadApi } from "../src/api/upload";
 import { useAlert } from "../src/context/AlertContext";
+import { useChallengeGate } from "../src/hooks/useChallengeGate";
 
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
 
@@ -158,6 +159,15 @@ function TagChip({ label, active, onPress }) {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function JournalNewScreen({ navigation }) {
   const { showAlert } = useAlert();
+
+  // P15.16: New Journal Entry is a paid-challenge feature on web
+  // (App.jsx: <Route path="journal/new" element={<ProtectedRoute requireChallengeUnlocked>}>) —
+  // this screen had no equivalent check. Currently only reachable through the already-gated
+  // JournalScreen.js, so not live-exploitable today, but added for defense-in-depth so a future
+  // stray navigate("JournalNew") call anywhere else can't expose it unguarded.
+  const canAccess = useChallengeGate(navigation);
+  if (!canAccess) return null;
+
   const [form, setForm] = useState({
     trade_name: "",
     date: new Date().toISOString().slice(0, 10),

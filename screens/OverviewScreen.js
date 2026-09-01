@@ -495,7 +495,7 @@ export default function OverviewScreen({ navigation }) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <Animated.View style={[styles.loadingLogo, { opacity: pulseOpacity }]}>
-          <Image source={require("../assets/adaptive-icon.png")} style={styles.loadingLogoImg} resizeMode="contain" />
+          <Image source={require("../assets/adaptive-icon1.png")} style={styles.loadingLogoImg} resizeMode="contain" />
         </Animated.View>
         <Text style={styles.loadingBrand}>Cashflow <Text style={{ color: PRIMARY }}>Trader</Text></Text>
         <Text style={styles.loadingTagline}>Preparing your dashboard…</Text>

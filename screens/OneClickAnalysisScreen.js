@@ -38,6 +38,7 @@ import Svg, { Line, Rect, G, Text as SvgText } from "react-native-svg";
 
 import { journalApi } from "../src/api/journal";
 import { useAlert } from "../src/context/AlertContext";
+import { useChallengeGate } from "../src/hooks/useChallengeGate";
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
 import { PRIMARY, RED, AMBER, GRAY, tone, Badge, Section } from "../components/analysis/AnalysisShared";
 
@@ -666,6 +667,14 @@ const rs = StyleSheet.create({
 // ─────────────────────────────────────────────────────────────────────────────
 export default function OneClickAnalysisScreen({ navigation }) {
   const { showAlert } = useAlert();
+
+  // P15.16: One-Click Analysis is a paid-challenge feature on web
+  // (App.jsx: <Route path="trading/one-click" element={<ProtectedRoute requireChallengeUnlocked>}>)
+  // — this screen had no equivalent check at all, and was reachable via MarketScreen's
+  // "One-Click Analysis" button (which is correctly ungated, matching web's own ungated
+  // /dashboard/live-trading), giving a non-unlocked user a live bypass into this screen.
+  const canAccess = useChallengeGate(navigation);
+  if (!canAccess) return null;
 
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(null);
