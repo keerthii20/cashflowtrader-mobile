@@ -9,6 +9,31 @@ import { BODY } from "../../src/theme/typography";
 // Required by expo-auth-session to complete the OAuth session on Android/web.
 WebBrowser.maybeCompleteAuthSession();
 
+// P15.28/P15.31 history — do not re-introduce a custom-scheme redirectUri override here.
+//
+// P15.28 diagnosed "browser lands on google.com instead of returning to the app" as: Android had
+// no intent-filter for expo-auth-session's default redirect
+// (`com.cashflowuniversity.cashflowtrader:/oauthredirect`, derived from the package name — see
+// expo-auth-session/build/providers/Google.js), so the OS had nowhere to route the callback. The
+// fix applied then overrode `redirectUri` to reuse the app's own "cashflowtrader" scheme instead.
+//
+// P15.31 traced the resulting "Error 400: redirect_uri_mismatch" back to that same override: the
+// OAuth client actually assigned to EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID is the same client ID
+// that also successfully powers the WEB login flow (proven by cross-referencing `.env` across
+// phases) — i.e. it is a Web-application-type client. Google's Cloud Console only accepts
+// `http(s)://` redirect URIs for Web-type clients, so NEITHER a custom "cashflowtrader://..."
+// scheme NOR the package-name scheme could ever be a valid *registered* redirect for it — the
+// P15.28 override just swapped which invalid scheme was being sent.
+//
+// The package-name-based redirect (`<applicationId>:/oauthredirect`) is Google's own documented
+// pattern for "Android"-type OAuth clients (redirect scheme == package name); it's exactly why
+// expo-auth-session defaults to it. So: leave `redirectUri` unset here (falls back to that
+// correct default — verified via the `request.redirectUri` log below), and instead register the
+// package name as an intent-filter scheme (see app.config.js's `scheme` array) so Android can
+// actually route the callback back into the app. The remaining, non-code requirement is that
+// EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID must point at a genuine Android-type client (package
+// `com.cashflowuniversity.cashflowtrader` + its signing SHA-1) — see the P15.31 report.
+
 function GoogleIcon() {
   return (
     <Svg width={18} height={18} viewBox="0 0 48 48" fill="none">
@@ -24,10 +49,15 @@ export default function GoogleButton({ style }) {
   const { googleLogin } = useAuth();
   const [loading, setLoading] = useState(false);
 
-  // useIdTokenAuthRequest fetches a Google ID token via OAuth implicit flow.
-  // The id_token it returns is structurally identical to the `credential` that
-  // Google Identity Services delivers on the web — so the same backend endpoint
-  // POST /auth/google { credential } works without any changes.
+  // useIdTokenAuthRequest fetches a Google ID token — via the OAuth implicit flow on web
+  // (Platform.OS === "web" inside expo-auth-session's own Google provider), but via an
+  // authorization-code + PKCE flow on native (Android/iOS), auto-exchanged for tokens
+  // internally by the same hook. Either way, the id_token it returns is structurally identical
+  // to the `credential` Google Identity Services delivers on the web — so the same backend
+  // endpoint POST /auth/google { credential } works without any changes.
+  // P15.31: no `redirectUri` override — see the block comment above. `androidClientId` is what
+  // Android actually sends to Google as its OAuth client (expo-auth-session's
+  // Platform.select({android: 'androidClientId', ...}) — confirmed in Google.js).
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
       clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID,
       androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
@@ -36,12 +66,46 @@ export default function GoogleButton({ style }) {
   // Handle the OAuth result. `response` is set by expo-auth-session after the
   // browser session completes. We watch it in an effect because promptAsync()
   // is asynchronous and the hook updates `response` out-of-band.
+  // P15.28: every response.type is now explicitly handled and logged — the previous version
+  // silently returned on anything but "success" (dismiss/cancel/error), which meant a redirect
+  // failure produced zero diagnostic signal and no user feedback.
   useEffect(() => {
-    if (response?.type !== "success") return;
+    if (!response) return;
+
+    console.log("[Google OAuth] full response object =", JSON.stringify(response, null, 2));
+    console.log("[OAuth] response.type:", response.type);
+    console.log("[OAuth] response.params:", response.params);
+    console.log("[OAuth] response.error:", response.error);
+
+    if (response.type === "dismiss" || response.type === "cancel") {
+      // User closed the browser / backed out — not an error, no alert needed.
+      setLoading(false);
+      return;
+    }
+
+    if (response.type === "error") {
+      console.error("[OAuth] Google auth session returned an error:", response.error);
+      setLoading(false);
+      Alert.alert(
+        "Sign-in failed",
+        response.error?.message || "Google sign-in failed. Please try again.",
+      );
+      return;
+    }
+
+    if (response.type !== "success") {
+      // "locked" (a second prompt while one is already in flight) or any future response type
+      // expo-auth-session might add — still surfaced instead of silently dropped.
+      console.warn("[OAuth] Unhandled response.type:", response.type);
+      setLoading(false);
+      return;
+    }
 
     const idToken = response.params?.id_token;
     if (!idToken) {
       console.error("[OAuth] id_token missing in response params:", response.params);
+      setLoading(false);
+      Alert.alert("Sign-in failed", "Google did not return a valid credential. Please try again.");
       return;
     }
 
@@ -64,10 +128,26 @@ export default function GoogleButton({ style }) {
     return () => { active = false; };
   }, [response, googleLogin]);
 
+  const handlePress = () => {
+    // P15.31 Task 9 — log the exact runtime values sent to Google, read directly off the loaded
+    // `request` object (not a separately-computed guess) so this reflects reality even if
+    // expo-auth-session's own defaulting logic changes.
+    console.log("[Google OAuth] redirectUri =", request?.redirectUri);
+    console.log("[Google OAuth] clientId (config) =", process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID);
+    console.log("[Google OAuth] androidClientId (config) =", process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID);
+    console.log("[Google OAuth] request.clientId (actually used) =", request?.clientId);
+    setLoading(true);
+    promptAsync().catch((e) => {
+      console.error("[OAuth] promptAsync() threw:", e?.message ?? String(e));
+      setLoading(false);
+      Alert.alert("Sign-in failed", "Could not start Google sign-in. Please try again.");
+    });
+  };
+
   return (
     <TouchableOpacity
       style={[styles.button, style]}
-      onPress={() => promptAsync()}
+      onPress={handlePress}
       disabled={loading || !request}
       activeOpacity={0.8}
     >

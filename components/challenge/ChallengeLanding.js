@@ -368,7 +368,15 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
 
-  // VSL thumbnail — web: mt-7=28px above, aspect-video rounded-2xl; mt-6=24px below
+  // VSL thumbnail — P15.37 Issue #6: re-verified against web's actual source
+  // (cashflowtrader-frontend/src/pages/ChallengeLanding.jsx:217,245), which uses a 16:9
+  // `aspect-video` container with `object-contain` around this same 1536×1024 (3:2) poster —
+  // i.e. web itself deliberately pillarboxes the poster inside a wider 16:9 frame; it does not
+  // resize the frame to the image's own ratio. P15.24 had changed this container to match the
+  // poster's native 3:2 ratio instead (removing the pillarboxing, but making mobile's card a
+  // different, taller shape than web's). Reverted to 16:9 to match web exactly, per this phase's
+  // explicit "match web appearance" requirement — resizeMode="contain" below still guarantees
+  // zero crop/stretch/distortion regardless of the ratio mismatch, exactly as it does on web.
   vslThumb: {
     width: "100%",
     aspectRatio: 16 / 9,
@@ -438,6 +446,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.55,
     shadowRadius: 20,
+    // P15.24 optional polish — shadowColor/Opacity/Radius above only render on iOS; without an
+    // explicit `elevation`, Android showed this CTA completely flat (no glow, no lift) despite the
+    // same style object. Same size/typography/spacing/functionality, just a premium-reading lift
+    // that now actually shows up cross-platform.
+    elevation: 8,
   },
   ctaIconCircle: {
     width: 52,

@@ -20,7 +20,7 @@ import { journalApi } from "../src/api/journal";
 import { tokenService } from "../src/services/tokenService";
 import { useAlert } from "../src/context/AlertContext";
 import { useChallengeGate } from "../src/hooks/useChallengeGate";
-import { formatDate, formatMoney, moneyColor } from "../src/utils/format";
+import { formatSessionDate, formatMoney, moneyColor } from "../src/utils/format";
 import AutoJournalCard from "../components/journal/AutoJournalCard";
 
 import { DISPLAY, MONO, BODY } from "../src/theme/typography";
@@ -166,7 +166,12 @@ function TradeCard({ entry, onPress, onDelete }) {
       {entry.date ? (
         <View style={s.dateRow}>
           <Ionicons name="calendar-outline" size={12} color="rgba(255,255,255,0.5)" style={{ marginRight: 4 }} />
-          <Text style={s.dateText}>{formatDate(entry.date)}</Text>
+          {/* P15.37 Issue #1 — was formatDate(entry.date) (default "DD MMM YYYY" → "20 May 2026").
+              formatSessionDate() already matches web's exact toLocaleDateString("en-US",
+              {month:"short", day:"numeric", year:"numeric"}) algorithm — "May 20, 2026",
+              "Jun 5, 2026" (no zero-pad on day, matching web byte-for-byte). Reusing the existing
+              utility (already used by SessionsScreen) instead of adding a third date formatter. */}
+          <Text style={s.dateText}>{formatSessionDate(entry.date)}</Text>
         </View>
       ) : null}
 

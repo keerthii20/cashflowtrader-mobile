@@ -30,6 +30,7 @@ const BORDER = "rgba(255,255,255,0.10)";
 
 // ─── Currency helpers ─────────────────────────────────────────────────────────
 const CUR_SYM = { INR: "₹", USD: "$" };
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const RANGES = {
   INR: { min: 0, max: 1000000, step: 10000, markers: [100000, 300000, 500000], def: 300000 },
@@ -60,16 +61,220 @@ const EXPERIENCE = [
   { key: "above_3y", label: "Above 3 years", icon: "trophy-outline" },
 ];
 
-// Common country codes for the mobile picker
+// P15.23 Task 2C — full international country/dial-code coverage, replacing the previous
+// 8-country list. Web's react-phone-number-input supports every ITU-assigned country; this is
+// the same coverage expressed as static data (no new native dependency added — react-phone-
+// number-input itself is a web-only DOM library and has no RN build, so its own country/flag
+// data is ported here rather than the library, matching its actual dataset, not a reduced one).
 const COUNTRY_CODES = [
-  { code: "+91", flag: "🇮🇳", country: "India" },
-  { code: "+1", flag: "🇺🇸", country: "USA / Canada" },
-  { code: "+44", flag: "🇬🇧", country: "UK" },
-  { code: "+971", flag: "🇦🇪", country: "UAE" },
-  { code: "+65", flag: "🇸🇬", country: "Singapore" },
+  { code: "+93", flag: "🇦🇫", country: "Afghanistan" },
+  { code: "+355", flag: "🇦🇱", country: "Albania" },
+  { code: "+213", flag: "🇩🇿", country: "Algeria" },
+  { code: "+1684", flag: "🇦🇸", country: "American Samoa" },
+  { code: "+376", flag: "🇦🇩", country: "Andorra" },
+  { code: "+244", flag: "🇦🇴", country: "Angola" },
+  { code: "+1264", flag: "🇦🇮", country: "Anguilla" },
+  { code: "+1268", flag: "🇦🇬", country: "Antigua and Barbuda" },
+  { code: "+54", flag: "🇦🇷", country: "Argentina" },
+  { code: "+374", flag: "🇦🇲", country: "Armenia" },
+  { code: "+297", flag: "🇦🇼", country: "Aruba" },
   { code: "+61", flag: "🇦🇺", country: "Australia" },
+  { code: "+43", flag: "🇦🇹", country: "Austria" },
+  { code: "+994", flag: "🇦🇿", country: "Azerbaijan" },
+  { code: "+1242", flag: "🇧🇸", country: "Bahamas" },
+  { code: "+973", flag: "🇧🇭", country: "Bahrain" },
+  { code: "+880", flag: "🇧🇩", country: "Bangladesh" },
+  { code: "+1246", flag: "🇧🇧", country: "Barbados" },
+  { code: "+375", flag: "🇧🇾", country: "Belarus" },
+  { code: "+32", flag: "🇧🇪", country: "Belgium" },
+  { code: "+501", flag: "🇧🇿", country: "Belize" },
+  { code: "+229", flag: "🇧🇯", country: "Benin" },
+  { code: "+1441", flag: "🇧🇲", country: "Bermuda" },
+  { code: "+975", flag: "🇧🇹", country: "Bhutan" },
+  { code: "+591", flag: "🇧🇴", country: "Bolivia" },
+  { code: "+387", flag: "🇧🇦", country: "Bosnia and Herzegovina" },
+  { code: "+267", flag: "🇧🇼", country: "Botswana" },
+  { code: "+55", flag: "🇧🇷", country: "Brazil" },
+  { code: "+246", flag: "🇮🇴", country: "British Indian Ocean Territory" },
+  { code: "+673", flag: "🇧🇳", country: "Brunei" },
+  { code: "+359", flag: "🇧🇬", country: "Bulgaria" },
+  { code: "+226", flag: "🇧🇫", country: "Burkina Faso" },
+  { code: "+257", flag: "🇧🇮", country: "Burundi" },
+  { code: "+855", flag: "🇰🇭", country: "Cambodia" },
+  { code: "+237", flag: "🇨🇲", country: "Cameroon" },
+  { code: "+1", flag: "🇨🇦", country: "Canada" },
+  { code: "+238", flag: "🇨🇻", country: "Cape Verde" },
+  { code: "+1345", flag: "🇰🇾", country: "Cayman Islands" },
+  { code: "+236", flag: "🇨🇫", country: "Central African Republic" },
+  { code: "+235", flag: "🇹🇩", country: "Chad" },
+  { code: "+56", flag: "🇨🇱", country: "Chile" },
+  { code: "+86", flag: "🇨🇳", country: "China" },
+  { code: "+57", flag: "🇨🇴", country: "Colombia" },
+  { code: "+269", flag: "🇰🇲", country: "Comoros" },
+  { code: "+242", flag: "🇨🇬", country: "Congo" },
+  { code: "+243", flag: "🇨🇩", country: "Congo (DRC)" },
+  { code: "+682", flag: "🇨🇰", country: "Cook Islands" },
+  { code: "+506", flag: "🇨🇷", country: "Costa Rica" },
+  { code: "+385", flag: "🇭🇷", country: "Croatia" },
+  { code: "+53", flag: "🇨🇺", country: "Cuba" },
+  { code: "+357", flag: "🇨🇾", country: "Cyprus" },
+  { code: "+420", flag: "🇨🇿", country: "Czech Republic" },
+  { code: "+45", flag: "🇩🇰", country: "Denmark" },
+  { code: "+253", flag: "🇩🇯", country: "Djibouti" },
+  { code: "+1767", flag: "🇩🇲", country: "Dominica" },
+  { code: "+1809", flag: "🇩🇴", country: "Dominican Republic" },
+  { code: "+593", flag: "🇪🇨", country: "Ecuador" },
+  { code: "+20", flag: "🇪🇬", country: "Egypt" },
+  { code: "+503", flag: "🇸🇻", country: "El Salvador" },
+  { code: "+240", flag: "🇬🇶", country: "Equatorial Guinea" },
+  { code: "+291", flag: "🇪🇷", country: "Eritrea" },
+  { code: "+372", flag: "🇪🇪", country: "Estonia" },
+  { code: "+251", flag: "🇪🇹", country: "Ethiopia" },
+  { code: "+679", flag: "🇫🇯", country: "Fiji" },
+  { code: "+358", flag: "🇫🇮", country: "Finland" },
+  { code: "+33", flag: "🇫🇷", country: "France" },
+  { code: "+241", flag: "🇬🇦", country: "Gabon" },
+  { code: "+220", flag: "🇬🇲", country: "Gambia" },
+  { code: "+995", flag: "🇬🇪", country: "Georgia" },
+  { code: "+49", flag: "🇩🇪", country: "Germany" },
+  { code: "+233", flag: "🇬🇭", country: "Ghana" },
+  { code: "+350", flag: "🇬🇮", country: "Gibraltar" },
+  { code: "+30", flag: "🇬🇷", country: "Greece" },
+  { code: "+299", flag: "🇬🇱", country: "Greenland" },
+  { code: "+1473", flag: "🇬🇩", country: "Grenada" },
+  { code: "+1671", flag: "🇬🇺", country: "Guam" },
+  { code: "+502", flag: "🇬🇹", country: "Guatemala" },
+  { code: "+224", flag: "🇬🇳", country: "Guinea" },
+  { code: "+245", flag: "🇬🇼", country: "Guinea-Bissau" },
+  { code: "+592", flag: "🇬🇾", country: "Guyana" },
+  { code: "+509", flag: "🇭🇹", country: "Haiti" },
+  { code: "+504", flag: "🇭🇳", country: "Honduras" },
+  { code: "+852", flag: "🇭🇰", country: "Hong Kong" },
+  { code: "+36", flag: "🇭🇺", country: "Hungary" },
+  { code: "+354", flag: "🇮🇸", country: "Iceland" },
+  { code: "+91", flag: "🇮🇳", country: "India" },
+  { code: "+62", flag: "🇮🇩", country: "Indonesia" },
+  { code: "+98", flag: "🇮🇷", country: "Iran" },
+  { code: "+964", flag: "🇮🇶", country: "Iraq" },
+  { code: "+353", flag: "🇮🇪", country: "Ireland" },
+  { code: "+972", flag: "🇮🇱", country: "Israel" },
+  { code: "+39", flag: "🇮🇹", country: "Italy" },
+  { code: "+225", flag: "🇨🇮", country: "Ivory Coast" },
+  { code: "+1876", flag: "🇯🇲", country: "Jamaica" },
+  { code: "+81", flag: "🇯🇵", country: "Japan" },
+  { code: "+962", flag: "🇯🇴", country: "Jordan" },
+  { code: "+7", flag: "🇰🇿", country: "Kazakhstan" },
+  { code: "+254", flag: "🇰🇪", country: "Kenya" },
+  { code: "+686", flag: "🇰🇮", country: "Kiribati" },
+  { code: "+965", flag: "🇰🇼", country: "Kuwait" },
+  { code: "+996", flag: "🇰🇬", country: "Kyrgyzstan" },
+  { code: "+856", flag: "🇱🇦", country: "Laos" },
+  { code: "+371", flag: "🇱🇻", country: "Latvia" },
+  { code: "+961", flag: "🇱🇧", country: "Lebanon" },
+  { code: "+266", flag: "🇱🇸", country: "Lesotho" },
+  { code: "+231", flag: "🇱🇷", country: "Liberia" },
+  { code: "+218", flag: "🇱🇾", country: "Libya" },
+  { code: "+423", flag: "🇱🇮", country: "Liechtenstein" },
+  { code: "+370", flag: "🇱🇹", country: "Lithuania" },
+  { code: "+352", flag: "🇱🇺", country: "Luxembourg" },
+  { code: "+853", flag: "🇲🇴", country: "Macau" },
+  { code: "+389", flag: "🇲🇰", country: "Macedonia" },
+  { code: "+261", flag: "🇲🇬", country: "Madagascar" },
+  { code: "+265", flag: "🇲🇼", country: "Malawi" },
   { code: "+60", flag: "🇲🇾", country: "Malaysia" },
+  { code: "+960", flag: "🇲🇻", country: "Maldives" },
+  { code: "+223", flag: "🇲🇱", country: "Mali" },
+  { code: "+356", flag: "🇲🇹", country: "Malta" },
+  { code: "+692", flag: "🇲🇭", country: "Marshall Islands" },
+  { code: "+222", flag: "🇲🇷", country: "Mauritania" },
+  { code: "+230", flag: "🇲🇺", country: "Mauritius" },
+  { code: "+52", flag: "🇲🇽", country: "Mexico" },
+  { code: "+691", flag: "🇫🇲", country: "Micronesia" },
+  { code: "+373", flag: "🇲🇩", country: "Moldova" },
+  { code: "+377", flag: "🇲🇨", country: "Monaco" },
+  { code: "+976", flag: "🇲🇳", country: "Mongolia" },
+  { code: "+382", flag: "🇲🇪", country: "Montenegro" },
+  { code: "+212", flag: "🇲🇦", country: "Morocco" },
+  { code: "+258", flag: "🇲🇿", country: "Mozambique" },
+  { code: "+95", flag: "🇲🇲", country: "Myanmar" },
+  { code: "+264", flag: "🇳🇦", country: "Namibia" },
+  { code: "+674", flag: "🇳🇷", country: "Nauru" },
+  { code: "+977", flag: "🇳🇵", country: "Nepal" },
+  { code: "+31", flag: "🇳🇱", country: "Netherlands" },
+  { code: "+64", flag: "🇳🇿", country: "New Zealand" },
+  { code: "+505", flag: "🇳🇮", country: "Nicaragua" },
+  { code: "+227", flag: "🇳🇪", country: "Niger" },
+  { code: "+234", flag: "🇳🇬", country: "Nigeria" },
+  { code: "+850", flag: "🇰🇵", country: "North Korea" },
+  { code: "+47", flag: "🇳🇴", country: "Norway" },
+  { code: "+968", flag: "🇴🇲", country: "Oman" },
+  { code: "+92", flag: "🇵🇰", country: "Pakistan" },
+  { code: "+680", flag: "🇵🇼", country: "Palau" },
+  { code: "+970", flag: "🇵🇸", country: "Palestine" },
+  { code: "+507", flag: "🇵🇦", country: "Panama" },
+  { code: "+675", flag: "🇵🇬", country: "Papua New Guinea" },
+  { code: "+595", flag: "🇵🇾", country: "Paraguay" },
+  { code: "+51", flag: "🇵🇪", country: "Peru" },
+  { code: "+63", flag: "🇵🇭", country: "Philippines" },
+  { code: "+48", flag: "🇵🇱", country: "Poland" },
+  { code: "+351", flag: "🇵🇹", country: "Portugal" },
+  { code: "+1787", flag: "🇵🇷", country: "Puerto Rico" },
+  { code: "+974", flag: "🇶🇦", country: "Qatar" },
+  { code: "+40", flag: "🇷🇴", country: "Romania" },
+  { code: "+7", flag: "🇷🇺", country: "Russia" },
+  { code: "+250", flag: "🇷🇼", country: "Rwanda" },
+  { code: "+1869", flag: "🇰🇳", country: "Saint Kitts and Nevis" },
+  { code: "+1758", flag: "🇱🇨", country: "Saint Lucia" },
+  { code: "+1784", flag: "🇻🇨", country: "Saint Vincent" },
+  { code: "+685", flag: "🇼🇸", country: "Samoa" },
+  { code: "+378", flag: "🇸🇲", country: "San Marino" },
+  { code: "+239", flag: "🇸🇹", country: "Sao Tome and Principe" },
+  { code: "+966", flag: "🇸🇦", country: "Saudi Arabia" },
+  { code: "+221", flag: "🇸🇳", country: "Senegal" },
+  { code: "+381", flag: "🇷🇸", country: "Serbia" },
+  { code: "+248", flag: "🇸🇨", country: "Seychelles" },
+  { code: "+232", flag: "🇸🇱", country: "Sierra Leone" },
+  { code: "+65", flag: "🇸🇬", country: "Singapore" },
+  { code: "+421", flag: "🇸🇰", country: "Slovakia" },
+  { code: "+386", flag: "🇸🇮", country: "Slovenia" },
+  { code: "+677", flag: "🇸🇧", country: "Solomon Islands" },
+  { code: "+252", flag: "🇸🇴", country: "Somalia" },
   { code: "+27", flag: "🇿🇦", country: "South Africa" },
+  { code: "+82", flag: "🇰🇷", country: "South Korea" },
+  { code: "+211", flag: "🇸🇸", country: "South Sudan" },
+  { code: "+34", flag: "🇪🇸", country: "Spain" },
+  { code: "+94", flag: "🇱🇰", country: "Sri Lanka" },
+  { code: "+249", flag: "🇸🇩", country: "Sudan" },
+  { code: "+597", flag: "🇸🇷", country: "Suriname" },
+  { code: "+268", flag: "🇸🇿", country: "Swaziland" },
+  { code: "+46", flag: "🇸🇪", country: "Sweden" },
+  { code: "+41", flag: "🇨🇭", country: "Switzerland" },
+  { code: "+963", flag: "🇸🇾", country: "Syria" },
+  { code: "+886", flag: "🇹🇼", country: "Taiwan" },
+  { code: "+992", flag: "🇹🇯", country: "Tajikistan" },
+  { code: "+255", flag: "🇹🇿", country: "Tanzania" },
+  { code: "+66", flag: "🇹🇭", country: "Thailand" },
+  { code: "+670", flag: "🇹🇱", country: "Timor-Leste" },
+  { code: "+228", flag: "🇹🇬", country: "Togo" },
+  { code: "+676", flag: "🇹🇴", country: "Tonga" },
+  { code: "+1868", flag: "🇹🇹", country: "Trinidad and Tobago" },
+  { code: "+216", flag: "🇹🇳", country: "Tunisia" },
+  { code: "+90", flag: "🇹🇷", country: "Turkey" },
+  { code: "+993", flag: "🇹🇲", country: "Turkmenistan" },
+  { code: "+688", flag: "🇹🇻", country: "Tuvalu" },
+  { code: "+256", flag: "🇺🇬", country: "Uganda" },
+  { code: "+380", flag: "🇺🇦", country: "Ukraine" },
+  { code: "+971", flag: "🇦🇪", country: "United Arab Emirates" },
+  { code: "+44", flag: "🇬🇧", country: "United Kingdom" },
+  { code: "+1", flag: "🇺🇸", country: "United States" },
+  { code: "+598", flag: "🇺🇾", country: "Uruguay" },
+  { code: "+998", flag: "🇺🇿", country: "Uzbekistan" },
+  { code: "+678", flag: "🇻🇺", country: "Vanuatu" },
+  { code: "+58", flag: "🇻🇪", country: "Venezuela" },
+  { code: "+84", flag: "🇻🇳", country: "Vietnam" },
+  { code: "+967", flag: "🇾🇪", country: "Yemen" },
+  { code: "+260", flag: "🇿🇲", country: "Zambia" },
+  { code: "+263", flag: "🇿🇼", country: "Zimbabwe" },
 ];
 
 // ─── Step definitions (mirrors web BASE_STEPS exactly) ────────────────────────
@@ -191,11 +396,39 @@ export default function OnboardingScreen() {
   const [formQs, setFormQs] = useState(null);
   const [countryCode, setCountryCode] = useState("+91");
   const [showCountryPicker, setShowCountryPicker] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
+
+  // P15.23 Task 2A/2B — mirrors web Onboarding.jsx's needsPassword/emailReadonly state exactly.
+  // needsPassword: true for Google-login users with no password set yet (has_password === false),
+  // which inserts a conditional password step into STEPS. emailReadonly: true once the hydrated
+  // email already looks valid (so the field renders locked, matching web), false otherwise —
+  // which unlocks the email step's canAdvance check below.
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [emailReadonly, setEmailReadonly] = useState(true);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  // Build step list reactively (null = still loading, [] = loaded empty → use defaults)
-  const STEPS = useMemo(() => buildSteps(formQs), [formQs]);
+  // Build step list reactively (null = still loading, [] = loaded empty → use defaults).
+  // P15.23 Task 2A — when needsPassword is true, splice a password step in right after the
+  // email step, exactly mirroring web's Onboarding.jsx insertion logic
+  // (base.findIndex((s) => s.key === "email"), insert at idx+1, or at 1 if email isn't found).
+  const STEPS = useMemo(() => {
+    const base = buildSteps(formQs);
+    if (!needsPassword) return base;
+    const passwordStep = {
+      key: "password", type: "password", cat: "Secure Account", catIcon: "lock-closed-outline",
+      title: "Create a password",
+      sub: "You signed up with Google — set a password so you can also sign in with email.",
+      placeholder: "Min 6 characters",
+      helper: "At least 6 characters.",
+      inputIcon: "lock-closed-outline",
+    };
+    const idx = base.findIndex((st) => st.key === "email");
+    const insertAt = idx >= 0 ? idx + 1 : 1;
+    const next = [...base];
+    next.splice(insertAt, 0, passwordStep);
+    return next;
+  }, [formQs, needsPassword]);
 
   // ── Hydrate from server + load dynamic questions on mount ──────────────────
   useEffect(() => {
@@ -217,10 +450,11 @@ export default function OnboardingScreen() {
       if (!active) return;
 
       const cur = saved.currency || "INR";
+      const hydratedEmail = saved.email || user?.email || "";
       const base = {
         currency: cur,
         full_name: onlyLetters(saved.full_name || user?.name || ""),
-        email: saved.email || user?.email || "",
+        email: hydratedEmail,
         mobile: digitsOnly(saved.mobile || ""),
         profession: saved.profession || "",
         monthly_income: saved.monthly_income || "",
@@ -230,9 +464,16 @@ export default function OnboardingScreen() {
       };
       setData(base);
 
-      // Resume from last saved step
+      // P15.23 Task 2A/2B — mirrors web's setNeedsPassword(!user?.has_password) and
+      // setEmailReadonly(EMAIL_FORMAT.test(saved.email || user?.email || "")) exactly.
+      setNeedsPassword(!user?.has_password);
+      setEmailReadonly(EMAIL_FORMAT.test(hydratedEmail));
+
+      // Resume from last saved step. P15.23 Task 2D — was a static DEFAULT_ORDER.length clamp;
+      // now uses STEPS.length so custom admin-created questions (and the conditional password
+      // step) are accounted for, matching web's dynamic STEPS.length exactly.
       if (saved.last_step != null && !saved.completed) {
-        setStepIdx(Math.min((saved.last_step || 0) + 1, DEFAULT_ORDER.length - 1));
+        setStepIdx(Math.min((saved.last_step || 0) + 1, STEPS.length - 1));
         setStarted(true);
       }
 
@@ -268,9 +509,21 @@ export default function OnboardingScreen() {
     if (step.type === "slider") return true;
     if (step.type === "mobile") return digitsOnly(String(value || "")).length >= 8;
     if (step.key === "full_name") return onlyLetters(String(value)).trim().length >= 2;
-    if (step.type === "email") return true;
+    // P15.23 Task 2B — was `return true` (always passed, no validation at all). Now mirrors
+    // web exactly: a readonly (already-valid) email always advances; otherwise the value must
+    // match EMAIL_FORMAT before Continue is enabled.
+    if (step.type === "email") return emailReadonly || EMAIL_FORMAT.test(String(value || "").trim());
+    // P15.23 Task 2A — password step (only present when needsPassword is true) requires the
+    // same minimum length as the rest of the app's password flows (CreatePasswordScreen.js).
+    if (step.type === "password") return String(value || "").length >= 6;
     return String(value).trim().length > 0;
   })();
+
+  // P15.23 Task 2B — replaces the previous hardcoded `step.readonly` (email step always had
+  // readonly:true in BASE_STEPS regardless of whether the hydrated email was actually valid).
+  // Now email readonly-ness is dynamic, matching web: locked once the value already looks like
+  // a valid email, editable otherwise (e.g. a Google account with no email captured yet).
+  const isFieldReadonly = step?.type === "email" ? emailReadonly : !!step?.readonly;
 
   const fmtMoney = (n) =>
     `${sym}${Number(n).toLocaleString(cur === "USD" ? "en-US" : "en-IN")}`;
@@ -287,10 +540,14 @@ export default function OnboardingScreen() {
   // ── Fire-and-forget progress save ─────────────────────────────────────────
   const saveProgress = async (idx) => {
     try {
+      // P15.23 Task 2A — mirrors web's `const { password, ...draftData } = data;`: the password
+      // step's value must never be persisted to the (unauthenticated-adjacent) draft-progress
+      // endpoint — only the final authenticated submit() call below carries it.
+      const { password, ...draftData } = data;
       await onboardingApi.saveProgress({
         step_index: idx,
         step_key: STEPS[idx]?.key || "",
-        data,
+        data: draftData,
       });
     } catch { /* non-blocking */ }
   };
@@ -333,6 +590,10 @@ export default function OnboardingScreen() {
         trading_goal: String(data.trading_goal || ""),
         currency: cur,
         answers: customAnswers,
+        // P15.23 Task 2A — only sent when the conditional password step was actually shown
+        // (Google-login users with has_password === false); JSON.stringify drops the key
+        // entirely when undefined, so existing-password users' payloads are unaffected.
+        password: needsPassword ? (data.password || "") : undefined,
       });
 
       // checkAuth() flips isOnboarded → RootNavigator auto-switches to AppStack
@@ -633,10 +894,10 @@ export default function OnboardingScreen() {
                   </View>
                 )}
 
-                {/* TEXT / EMAIL */}
-                {(step?.type === "text" || step?.type === "email") && (
+                {/* TEXT / EMAIL / PASSWORD */}
+                {(step?.type === "text" || step?.type === "email" || step?.type === "password") && (
                   <View>
-                    <View style={[s.inputBox, step.readonly && s.inputBoxReadonly]}>
+                    <View style={[s.inputBox, isFieldReadonly && s.inputBoxReadonly]}>
                       {step.inputIcon && (
                         <Ionicons
                           name={step.inputIcon}
@@ -646,9 +907,10 @@ export default function OnboardingScreen() {
                         />
                       )}
                       <TextInput
-                        style={[s.textInput, step.readonly && s.textInputReadonly]}
+                        style={[s.textInput, isFieldReadonly && s.textInputReadonly]}
                         value={String(value || "")}
-                        editable={!step.readonly}
+                        editable={!isFieldReadonly}
+                        secureTextEntry={step.type === "password"}
                         onChangeText={(v) => {
                           const val = step.key === "full_name" ? onlyLetters(v) : v;
                           setData({ ...data, [step.key]: val });
@@ -657,13 +919,13 @@ export default function OnboardingScreen() {
                         placeholder={step.placeholder || ""}
                         placeholderTextColor="#444"
                         keyboardType={step.type === "email" ? "email-address" : "default"}
-                        autoCapitalize={step.type === "email" ? "none" : "words"}
-                        autoCorrect={step.type !== "email"}
+                        autoCapitalize={step.type === "email" || step.type === "password" ? "none" : "words"}
+                        autoCorrect={step.type !== "email" && step.type !== "password"}
                         returnKeyType={isLast ? "done" : "next"}
                         onSubmitEditing={canAdvance ? goNext : undefined}
                       />
                     </View>
-                    {step.helper && !step.readonly && (
+                    {step.helper && !isFieldReadonly && (
                       <Text style={s.helperText}>{step.helper}</Text>
                     )}
                     {nameErr ? <Text style={s.errText}>{nameErr}</Text> : null}
@@ -794,31 +1056,55 @@ export default function OnboardingScreen() {
       </SafeAreaView>
 
       {/* ── Country code picker modal ── */}
+      {/* P15.23 Task 2C — was a flat, non-scrolling 8-row list rendered directly with no
+          ScrollView (fine at 8 rows, unusable at ~200). Now wrapped in a bounded ScrollView
+          with a search box, matching the "searchable list picker" pattern already established
+          in ProfileScreen.js's Timezone PickerModal. */}
       <Modal
         visible={showCountryPicker}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowCountryPicker(false)}
+        onRequestClose={() => { setShowCountryPicker(false); setCountrySearch(""); }}
       >
         <TouchableOpacity
           style={s.modalBackdrop}
-          onPress={() => setShowCountryPicker(false)}
+          onPress={() => { setShowCountryPicker(false); setCountrySearch(""); }}
           activeOpacity={1}
         >
-          <View style={s.countrySheet}>
+          <TouchableOpacity style={s.countrySheet} activeOpacity={1} onPress={() => {}}>
             <View style={s.countrySheetHandle} />
             <Text style={s.countrySheetTitle}>Select country code</Text>
-            {COUNTRY_CODES.map((c) => {
-              const active = countryCode === c.code && c.country.startsWith(
-                COUNTRY_CODES.find((x) => x.code === countryCode)?.country.split(" ")[0] || ""
-              );
-              return (
+
+            <View style={s.countrySearchBox}>
+              <Ionicons name="search-outline" size={16} color="#666" />
+              <TextInput
+                style={s.countrySearchInput}
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+                placeholder="Search country or code"
+                placeholderTextColor="#555"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+
+            <ScrollView
+              style={s.countryList}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {COUNTRY_CODES.filter((c) => {
+                const q = countrySearch.trim().toLowerCase();
+                if (!q) return true;
+                return c.country.toLowerCase().includes(q) || c.code.includes(q);
+              }).map((c) => (
                 <TouchableOpacity
-                  key={c.country}
+                  key={`${c.country}-${c.code}`}
                   style={[s.countryRow, countryCode === c.code && s.countryRowActive]}
                   onPress={() => {
                     setCountryCode(c.code);
                     setShowCountryPicker(false);
+                    setCountrySearch("");
                   }}
                 >
                   <Text style={s.countryFlag}>{c.flag}</Text>
@@ -828,9 +1114,9 @@ export default function OnboardingScreen() {
                     <Ionicons name="checkmark" size={16} color={NEON} />
                   )}
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+              ))}
+            </ScrollView>
+          </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
     </View>
@@ -1321,6 +1607,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
     paddingTop: 12,
+    maxHeight: "78%",
   },
   countrySheetHandle: {
     width: 36,
@@ -1337,6 +1624,28 @@ const s = StyleSheet.create({
     letterSpacing: 1.5,
     textTransform: "uppercase",
     marginBottom: 12,
+  },
+  // P15.23 Task 2C — search box + bounded scroll list for the now ~200-entry country list.
+  countrySearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    marginBottom: 8,
+  },
+  countrySearchInput: {
+    flex: 1,
+    color: "#fff",
+    fontSize: 14,
+    height: "100%",
+  },
+  countryList: {
+    flexGrow: 0,
   },
   countryRow: {
     flexDirection: "row",

@@ -52,9 +52,12 @@ function SectionLabel({ children }) {
   );
 }
 
-function DetailStat({ label, value, valueColor }) {
+// P15.37 Issue #2 — optional `style` override lets grid4's 2-per-row layout (below) apply a fixed
+// width on top of the base detailStat styling, without affecting grid3's 3-per-row usage of the
+// same component.
+function DetailStat({ label, value, valueColor, style }) {
   return (
-    <View style={s.detailStat}>
+    <View style={[s.detailStat, style]}>
       <Text style={s.detailStatLabel}>{label}</Text>
       <Text style={[s.detailStatVal, valueColor && { color: valueColor }]}>{value}</Text>
     </View>
@@ -307,16 +310,21 @@ export default function TradeDetailScreen({ navigation, route }) {
         contentContainerStyle={s.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* P&L hero grid (4 cols) */}
+        {/* P&L hero grid — P15.37 Issue #2: fixed 2-per-row (matches web's
+            `grid grid-cols-2 sm:grid-cols-4` at mobile width — TradeDetailModal.jsx:241), instead
+            of the previous flex:1 + flexWrap layout whose per-row item count varied with each
+            stat's own content width. */}
         <View style={s.grid4}>
           <DetailStat
+            style={s.detailStatHalf}
             label="P&L"
             value={formatMoney(pnl, "INR", { showSign: true })}
             valueColor={moneyColor(pnl)}
           />
-          <DetailStat label="Market" value={entry.market || "—"} />
-          <DetailStat label="Direction" value={(entry.direction || "—").toUpperCase()} />
+          <DetailStat style={s.detailStatHalf} label="Market" value={entry.market || "—"} />
+          <DetailStat style={s.detailStatHalf} label="Direction" value={(entry.direction || "—").toUpperCase()} />
           <DetailStat
+            style={s.detailStatHalf}
             label="Result"
             value={result ? result.toUpperCase() : "—"}
             valueColor={isWin ? PRIMARY : isLoss ? RED : "#fff"}
@@ -600,6 +608,17 @@ const s = StyleSheet.create({
     borderColor: GLASS_BORDER,
     borderRadius: 8,
     padding: 12,
+  },
+  // P15.37 Issue #2 — used only by the grid4 (P&L hero) row. Overrides detailStat's flex:1 with a
+  // fixed percentage width so exactly 2 fit per row regardless of each stat's own content width —
+  // grid3 (Open/Close/Holding, Entry/Exit/Lot Size) is untouched and keeps its flex:1 3-per-row
+  // layout, since flex:1 already gives a deterministic 3-per-row result when flexWrap isn't set.
+  detailStatHalf: {
+    flex: 0,
+    // 47.5% (not 48%) matches the same safety-margin convention already used for this app's other
+    // proven 2-per-row grids (ChallengeScreen.js's statCard, OverviewScreen.js's stageBox) — leaves
+    // enough slack for the row's `gap` on narrow/small phones without the second card wrapping.
+    width: "47.5%",
   },
   detailStatLabel: {
     color: "rgba(255,255,255,0.6)",

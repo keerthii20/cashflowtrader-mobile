@@ -9,6 +9,7 @@ import TradePlanScreen from "../../screens/TradePlanScreen";
 import ChartAnalyzeScreen from "../../screens/ChartAnalyzeScreen";
 import CreatePasswordScreen from "../../screens/auth/CreatePasswordScreen";
 import ChangeContactScreen from "../../screens/ChangeContactScreen";
+import ChallengeLessonScreen from "../../screens/ChallengeLessonScreen";
 import { APP_ROUTES } from "../constants/routes";
 import { useNavLoading } from "../context/NavLoadingContext";
 
@@ -78,6 +79,16 @@ export default function AppStack() {
           name={APP_ROUTES.CHANGE_CONTACT}
           component={ChangeContactScreen}
           options={{ animation: "slide_from_bottom", presentation: "modal" }}
+        />
+
+        {/* P15.23 Task 3A — full-screen Challenge day lesson, replacing the old DayModal
+            Modal-popup architecture. A real pushed screen (not presentation:"modal") so it
+            behaves like every other full-screen destination in the app — no overlay, no
+            backdrop, no nested modal scrolling. */}
+        <Stack.Screen
+          name={APP_ROUTES.CHALLENGE_LESSON}
+          component={ChallengeLessonScreen}
+          options={{ animation: "slide_from_right" }}
         />
       </Stack.Navigator>
 

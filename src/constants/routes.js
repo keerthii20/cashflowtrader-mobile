@@ -19,6 +19,9 @@ export const APP_ROUTES = {
   CHART_ANALYZE: "ChartAnalyze",
   CREATE_PASSWORD: "CreatePassword",
   CHANGE_CONTACT: "ChangeContact",
+  // P15.23 Task 3A — dedicated full-screen lesson page, replacing ChallengeScreen's old
+  // Modal-based DayModal (gesture conflicts, nested scrolling, touch-capture issues).
+  CHALLENGE_LESSON: "ChallengeLesson",
 };
 
 // Bottom tab screen names (match existing AppTabs.js)

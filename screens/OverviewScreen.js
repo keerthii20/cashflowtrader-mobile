@@ -715,9 +715,15 @@ export default function OverviewScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            {/* Day headline */}
-            <View style={styles.rowBetween}>
-              <View>
+            {/* Day headline — P15.37 Issue #3: was a plain rowBetween row with neither child
+                shrinkable nor wrappable; RN's Yoga defaults flexShrink to 0 (unlike CSS's default
+                of 1), so on a narrow device the headline block + the "+X% / STRONGER THAN DAY 1"
+                block could together exceed the card's width and spill past its border (card has
+                no overflow:"hidden" either). Web's equivalent (DashboardHome.jsx) uses
+                `flex items-end justify-between gap-4 flex-wrap` — wraps the second block onto its
+                own line instead of overflowing. styles.strongerRow below mirrors that exactly. */}
+            <View style={styles.strongerRow}>
+              <View style={styles.strongerRowLeft}>
                 <Text style={styles.challengeDayHeadline}>
                   Day {challengeDay} <Text style={styles.challengeDayOf}>/ {challengeTotal}</Text>
                 </Text>
@@ -732,7 +738,7 @@ export default function OverviewScreen({ navigation }) {
                 )}
               </View>
               {challengeStrongerPct > 0 && (
-                <View style={{ alignItems: "flex-end" }}>
+                <View style={styles.strongerRowRight}>
                   <Text style={styles.strongerPct}>+{challengeStrongerPct}%</Text>
                   <Text style={styles.strongerLabel}>STRONGER THAN{"\n"}DAY 1</Text>
                 </View>
@@ -1252,6 +1258,27 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     marginBottom: 4,
+  },
+  // P15.37 Issue #3 — mirrors web's `flex items-end justify-between gap-4 flex-wrap` exactly:
+  // flexWrap lets the right block ("+X% / STRONGER THAN DAY 1") drop to its own line instead of
+  // overflowing the card when the day headline is wide (e.g. "Day 21 / 21"), and flexShrink on
+  // both children lets them shrink before that point is even reached — RN defaults flexShrink to
+  // 0 (unlike CSS's default of 1), so without this neither child would ever shrink or wrap.
+  strongerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    flexWrap: "wrap",
+    rowGap: 8,
+    marginBottom: 4,
+  },
+  strongerRowLeft: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  strongerRowRight: {
+    alignItems: "flex-end",
+    flexShrink: 1,
   },
   // The "chip" badge used as section headers in every web card
   chip: {

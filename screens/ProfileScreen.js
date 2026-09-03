@@ -448,14 +448,22 @@ export default function ProfileScreen({ navigation }) {
 
           {/* ───── Identity / Hero ───── */}
           <View style={[styles.card, styles.heroCard]}>
-            {/* Green glow orb — matches web's -top-24 -right-24 w-72 h-72 blur-3xl blob
-                (Profile.jsx:216). RN has no native blur without an extra dependency (Task 10
-                rules disallow adding one), so the soft edge is approximated with concentric
-                rings of decreasing opacity/increasing size instead of a single hard-edged
-                circle — closest same-effect result RN allows here. */}
-            <View style={styles.heroGlowOuter} pointerEvents="none" />
-            <View style={styles.heroGlowMid} pointerEvents="none" />
-            <View style={styles.heroGlow} pointerEvents="none" />
+            {/* P15.24 Task 2 — was 3 concentric, hard-edged circles (heroGlowOuter/Mid/Glow)
+                approximating web's -top-24 -right-24 w-72 h-72 blur-3xl blob (Profile.jsx:216).
+                Solid-color circles with crisp borders read as visible "rings" rather than a soft
+                blur, which is what looked heavy/artificial. RN still has no native blur without a
+                new dependency, but expo-linear-gradient (already a project dependency — see the
+                avatar gradient just below) has a continuous, edge-less falloff, which is a much
+                closer visual match for an ambient glow than any hard-edged shape can be. One low-
+                opacity diagonal wash from the top-right corner, no ring boundary anywhere. */}
+            <LinearGradient
+              pointerEvents="none"
+              colors={["rgba(57,255,20,0.10)", "rgba(57,255,20,0.03)", "transparent"]}
+              locations={[0, 0.5, 1]}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0.15, y: 1 }}
+              style={styles.heroGlow}
+            />
 
             <View style={styles.identityRow}>
               {/* Avatar with camera button overlay */}
@@ -998,11 +1006,13 @@ const styles = StyleSheet.create({
 
   heroCard: {
     borderColor: "rgba(57,255,20,0.18)",
+    // P15.24 Task 2 — softened from 0.15/20 to a subtler, more premium-reading shadow (green
+    // stays an accent, not a glow you notice before the content).
     shadowColor: PRIMARY,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 4,
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 3,
     overflow: "hidden",
   },
 
@@ -1010,35 +1020,15 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 
-  // ── Hero glow orb — approximates web's -top-24 -right-24 w-72 h-72 blur-3xl (Profile.jsx:216)
-  // as 3 concentric, same-centered circles of decreasing size/increasing opacity, since RN has
-  // no blur without an extra dependency. Outer/largest = softest falloff, inner/smallest = core.
-  heroGlowOuter: {
-    position: "absolute",
-    top: -140,
-    right: -140,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: "rgba(57,255,20,0.05)",
-  },
-  heroGlowMid: {
-    position: "absolute",
-    top: -114,
-    right: -114,
-    width: 288,
-    height: 288,
-    borderRadius: 144,
-    backgroundColor: "rgba(57,255,20,0.08)",
-  },
+  // ── Hero glow — soft ambient wash from the top-right corner (see the LinearGradient usage
+  // above). Sized to cover most of the card so the falloff has room to be gradual rather than
+  // an abrupt edge, but capped low in opacity so it stays a background accent, not a shape.
   heroGlow: {
     position: "absolute",
-    top: -80,
-    right: -80,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: "rgba(57,255,20,0.10)",
+    top: 0,
+    right: 0,
+    left: 0,
+    height: "100%",
   },
 
   // ── Section header chip ──────────────────────────────────────────────────
